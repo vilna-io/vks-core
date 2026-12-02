@@ -1,0 +1,450 @@
+{
+  "type": "lifi",
+  "id": "758ff10e-e26c-4686-8711-e481d75a2769:0",
+  "tool": "layerswap",
+  "toolDetails": {
+    "key": "layerswap",
+    "name": "Layerswap",
+    "logoURI": "https://raw.githubusercontent.com/lifinance/types/main/src/assets/icons/bridges/layerswap.svg"
+  },
+  "action": {
+    "fromToken": {
+      "address": "bitcoin",
+      "chainId": 20000000000001,
+      "symbol": "BTC",
+      "decimals": 8,
+      "name": "Bitcoin",
+      "coinKey": "BTC",
+      "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+      "priceUSD": "64729.35636287911",
+      "tags": [
+        "major_asset"
+      ],
+      "verificationStatus": "verified",
+      "verificationStatusBreakdown": [
+        {
+          "provider": "hypernative",
+          "result": "verified",
+          "providerResult": "accept"
+        }
+      ]
+    },
+    "fromAmount": "77244",
+    "toToken": {
+      "address": "0x0000000000000000000000000000000000000000",
+      "chainId": 1,
+      "symbol": "ETH",
+      "decimals": 18,
+      "name": "ETH",
+      "coinKey": "ETH",
+      "logoURI": "https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2/logo.png",
+      "priceUSD": "1813.64",
+      "tags": [
+        "major_asset"
+      ],
+      "verificationStatus": "verified",
+      "verificationStatusBreakdown": [
+        {
+          "provider": "hypernative",
+          "result": "verified",
+          "providerResult": "accept"
+        }
+      ]
+    },
+    "fromChainId": 20000000000001,
+    "toChainId": 1,
+    "slippage": 0.005,
+    "fromAddress": "bc1qmdpxhzarlxrygtvlxrkkl0eqguszkzqdgg4py5",
+    "toAddress": "0x1111111111111111111111111111111111111111"
+  },
+  "estimate": {
+    "tool": "layerswap",
+    "fromAmount": "77244",
+    "toAmount": "27456210000000000",
+    "toAmountMin": "27318930000000000",
+    "gasCosts": [
+      {
+        "type": "SEND",
+        "price": "2",
+        "estimate": "173",
+        "limit": "173",
+        "amount": "260",
+        "amountUSD": "0.1683",
+        "token": {
+          "address": "bitcoin",
+          "chainId": 20000000000001,
+          "symbol": "BTC",
+          "decimals": 8,
+          "name": "Bitcoin",
+          "coinKey": "BTC",
+          "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+          "priceUSD": "64729.35636287911",
+          "tags": [
+            "major_asset"
+          ],
+          "verificationStatus": "verified",
+          "verificationStatusBreakdown": [
+            {
+              "provider": "hypernative",
+              "result": "verified",
+              "providerResult": "accept"
+            }
+          ]
+        }
+      }
+    ],
+    "executionDuration": 1616,
+    "approvalAddress": "bc1qz8p3w089t3tq3uvqmzhgdh5vuzm7gxr45xjppj",
+    "feeCosts": [
+      {
+        "name": "LIFI Fixed Fee",
+        "description": "Fixed LIFI fee, independent of any other fee",
+        "token": {
+          "address": "bitcoin",
+          "chainId": 20000000000001,
+          "symbol": "BTC",
+          "decimals": 8,
+          "name": "Bitcoin",
+          "coinKey": "BTC",
+          "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+          "priceUSD": "64729.35636287911",
+          "tags": [
+            "major_asset"
+          ],
+          "verificationStatus": "verified",
+          "verificationStatusBreakdown": [
+            {
+              "provider": "hypernative",
+              "result": "verified",
+              "providerResult": "accept"
+            }
+          ]
+        },
+        "amount": "193",
+        "amountUSD": "0.1249",
+        "percentage": "0.0025",
+        "included": true
+      },
+      {
+        "name": "LayerSwap fee",
+        "description": "LayerSwap bridge fee",
+        "percentage": "0.0021",
+        "token": {
+          "address": "bitcoin",
+          "chainId": 20000000000001,
+          "symbol": "BTC",
+          "decimals": 8,
+          "name": "Bitcoin",
+          "coinKey": "BTC",
+          "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+          "priceUSD": "64729.35636287911",
+          "tags": [
+            "major_asset"
+          ],
+          "verificationStatus": "verified",
+          "verificationStatusBreakdown": [
+            {
+              "provider": "hypernative",
+              "result": "verified",
+              "providerResult": "accept"
+            }
+          ]
+        },
+        "amount": "163",
+        "amountUSD": "0.105545",
+        "included": true
+      }
+    ],
+    "toolData": {
+      "quote": {
+        "data": {
+          "quote": {
+            "receive_amount": 0.02745621,
+            "min_receive_amount": 0.02731893,
+            "total_fee": 0.00000163,
+            "total_fee_in_usd": 0.105545,
+            "avg_completion_time": "00:11:55.6989926",
+            "source_token": {
+              "symbol": "BTC",
+              "contract": null,
+              "decimals": 8
+            }
+          }
+        }
+      }
+    },
+    "fromAmountUSD": "49.9995",
+    "toAmountUSD": "49.7957"
+  },
+  "includedSteps": [
+    {
+      "id": "7198de6e-bab2-4c22-a64e-f56481232139",
+      "type": "protocol",
+      "action": {
+        "fromChainId": 20000000000001,
+        "fromAmount": "77244",
+        "fromToken": {
+          "address": "bitcoin",
+          "chainId": 20000000000001,
+          "symbol": "BTC",
+          "decimals": 8,
+          "name": "Bitcoin",
+          "coinKey": "BTC",
+          "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+          "priceUSD": "64729.35636287911",
+          "tags": [
+            "major_asset"
+          ],
+          "verificationStatus": "verified",
+          "verificationStatusBreakdown": [
+            {
+              "provider": "hypernative",
+              "result": "verified",
+              "providerResult": "accept"
+            }
+          ]
+        },
+        "toChainId": 20000000000001,
+        "toToken": {
+          "address": "bitcoin",
+          "chainId": 20000000000001,
+          "symbol": "BTC",
+          "decimals": 8,
+          "name": "Bitcoin",
+          "coinKey": "BTC",
+          "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+          "priceUSD": "64729.35636287911",
+          "tags": [
+            "major_asset"
+          ],
+          "verificationStatus": "verified",
+          "verificationStatusBreakdown": [
+            {
+              "provider": "hypernative",
+              "result": "verified",
+              "providerResult": "accept"
+            }
+          ]
+        },
+        "slippage": 0.005,
+        "fromAddress": "bc1qmdpxhzarlxrygtvlxrkkl0eqguszkzqdgg4py5",
+        "toAddress": "bc1qmdpxhzarlxrygtvlxrkkl0eqguszkzqdgg4py5"
+      },
+      "estimate": {
+        "fromAmount": "77244",
+        "toAmount": "77051",
+        "toAmountMin": "77051",
+        "tool": "feeCollection",
+        "approvalAddress": "0x0000000000000000000000000000000000000000",
+        "gasCosts": [
+          {
+            "type": "SEND",
+            "price": "1",
+            "estimate": "80",
+            "limit": "104",
+            "amount": "80",
+            "amountUSD": "0.0518",
+            "token": {
+              "address": "bitcoin",
+              "chainId": 20000000000001,
+              "symbol": "BTC",
+              "decimals": 8,
+              "name": "Bitcoin",
+              "coinKey": "BTC",
+              "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+              "priceUSD": "64729.35636287911",
+              "tags": [
+                "major_asset"
+              ],
+              "verificationStatus": "verified",
+              "verificationStatusBreakdown": [
+                {
+                  "provider": "hypernative",
+                  "result": "verified",
+                  "providerResult": "accept"
+                }
+              ]
+            }
+          }
+        ],
+        "feeCosts": [
+          {
+            "name": "LIFI Fixed Fee",
+            "description": "Fixed LIFI fee, independent of any other fee",
+            "token": {
+              "address": "bitcoin",
+              "chainId": 20000000000001,
+              "symbol": "BTC",
+              "decimals": 8,
+              "name": "Bitcoin",
+              "coinKey": "BTC",
+              "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+              "priceUSD": "64729.35636287911",
+              "tags": [
+                "major_asset"
+              ],
+              "verificationStatus": "verified",
+              "verificationStatusBreakdown": [
+                {
+                  "provider": "hypernative",
+                  "result": "verified",
+                  "providerResult": "accept"
+                }
+              ]
+            },
+            "amount": "193",
+            "amountUSD": "0.1249",
+            "percentage": "0.0025",
+            "included": true
+          }
+        ],
+        "executionDuration": 0
+      },
+      "tool": "feeCollection",
+      "toolDetails": {
+        "key": "feeCollection",
+        "name": "Integrator Fee",
+        "logoURI": "https://raw.githubusercontent.com/lifinance/types/main/src/assets/icons/protocols/feeCollection.svg"
+      }
+    },
+    {
+      "id": "6ddf0a17-140c-4851-ba28-af05bea79058",
+      "type": "cross",
+      "action": {
+        "fromChainId": 20000000000001,
+        "fromAmount": "77051",
+        "fromToken": {
+          "address": "bitcoin",
+          "chainId": 20000000000001,
+          "symbol": "BTC",
+          "decimals": 8,
+          "name": "Bitcoin",
+          "coinKey": "BTC",
+          "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+          "priceUSD": "64729.35636287911",
+          "tags": [
+            "major_asset"
+          ],
+          "verificationStatus": "verified",
+          "verificationStatusBreakdown": [
+            {
+              "provider": "hypernative",
+              "result": "verified",
+              "providerResult": "accept"
+            }
+          ]
+        },
+        "toChainId": 1,
+        "toToken": {
+          "address": "0x0000000000000000000000000000000000000000",
+          "chainId": 1,
+          "symbol": "ETH",
+          "decimals": 18,
+          "name": "ETH",
+          "coinKey": "ETH",
+          "logoURI": "https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ethereum/assets/0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2/logo.png",
+          "priceUSD": "1813.64",
+          "tags": [
+            "major_asset"
+          ],
+          "verificationStatus": "verified",
+          "verificationStatusBreakdown": [
+            {
+              "provider": "hypernative",
+              "result": "verified",
+              "providerResult": "accept"
+            }
+          ]
+        },
+        "slippage": 0.005,
+        "fromAddress": "bc1qmdpxhzarlxrygtvlxrkkl0eqguszkzqdgg4py5",
+        "toAddress": "0x1111111111111111111111111111111111111111"
+      },
+      "estimate": {
+        "tool": "layerswap",
+        "fromAmount": "77051",
+        "toAmount": "27456210000000000",
+        "toAmountMin": "27318930000000000",
+        "gasCosts": [
+          {
+            "type": "SEND",
+            "price": "1",
+            "estimate": "225",
+            "limit": "293",
+            "amount": "225",
+            "amountUSD": "0.1456",
+            "token": {
+              "address": "bitcoin",
+              "chainId": 20000000000001,
+              "symbol": "BTC",
+              "decimals": 8,
+              "name": "Bitcoin",
+              "coinKey": "BTC",
+              "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+              "priceUSD": "64729.35636287911",
+              "tags": [
+                "major_asset"
+              ],
+              "verificationStatus": "verified",
+              "verificationStatusBreakdown": [
+                {
+                  "provider": "hypernative",
+                  "result": "verified",
+                  "providerResult": "accept"
+                }
+              ]
+            }
+          }
+        ],
+        "executionDuration": 1616,
+        "approvalAddress": "bc1qz8p3w089t3tq3uvqmzhgdh5vuzm7gxr45xjppj",
+        "feeCosts": [
+          {
+            "name": "LayerSwap fee",
+            "description": "LayerSwap bridge fee",
+            "percentage": "0.0021",
+            "token": {
+              "address": "bitcoin",
+              "chainId": 20000000000001,
+              "symbol": "BTC",
+              "decimals": 8,
+              "name": "Bitcoin",
+              "coinKey": "BTC",
+              "logoURI": "https://assets.coingecko.com/coins/images/1/standard/bitcoin.png",
+              "priceUSD": "64729.35636287911",
+              "tags": [
+                "major_asset"
+              ],
+              "verificationStatus": "verified",
+              "verificationStatusBreakdown": [
+                {
+                  "provider": "hypernative",
+                  "result": "verified",
+                  "providerResult": "accept"
+                }
+              ]
+            },
+            "amount": "163",
+            "amountUSD": "0.105604",
+            "included": true
+          }
+        ]
+      },
+      "tool": "layerswap",
+      "toolDetails": {
+        "key": "layerswap",
+        "name": "Layerswap",
+        "logoURI": "https://raw.githubusercontent.com/lifinance/types/main/src/assets/icons/bridges/layerswap.svg"
+      }
+    }
+  ],
+  "integrator": "lifi-api",
+  "executionType": "transaction",
+  "recommendedSlippage": null,
+  "transactionRequest": {
+    "to": "bc1plxa9q77gz9r33g8pd4c2ygzezchjffuedtzdrkclyceseyw8v80qasmquf",
+    "value": "77244",
+    "data": "70736274ff0100b90200000001ae951d89232bcefbb06651f6d1cfa79e58d3e7639e50084516d5595c8af8fae30200000000fdffffff04fb2c010000000000225120f9ba507bc8114718a0e16d70a22059162f24a7996ac4d1db1f26330c91c761de0000000000000000146a12313738383332333b3d7c6c69666985c666053aa70b0000000000160014db426b8ba3f986442d9f30ed6fbf2047202b080d26010000000000001600149ab105ce5f65cc9d3e51e4b2403eef1831eb5bfd000000000001011f9dd60c0000000000160014db426b8ba3f986442d9f30ed6fbf2047202b080d0000000000"
+  },
+  "transactionId": "0x85c66605"
+}

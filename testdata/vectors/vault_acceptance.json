@@ -1,0 +1,16 @@
+{
+  "acceptance": {
+    "decided_at_unix_ms": 1735689600000,
+    "decision": "accepted",
+    "signer_id": "019d0000-0000-7000-8000-000000000001",
+    "vault_hash": "sha256:9387abda2b1eb6c6f02263e7f1f2cfd26ddbaa03c1e4f7fa28985bf6dfb8e5ed",
+    "version": 1
+  },
+  "canonical_hex": "05080000000000000001477368613235363a3933383761626461326231656236633666303232363365376631663263666432366464626161303363316534663766613238393835626636646662386535656410019d000000007000800000000000000108616363657074656408000001941f297c00",
+  "domain": "VKS_VAULT_ACCEPTANCE_V1",
+  "identity_signature_hex": "bedf953473752968135839d77f2c23a8ee54cc3ec0453d6ec687f1f7c5302e895e278f2eecf99007af72feeda68caf0b511289364b607471f04cdac1098eb70c",
+  "note": "The owner's acceptance of the vault in vault_manifest.json. The signature stands over the canonical bytes below, so pointing this acceptance at another vault hash breaks it.",
+  "public_key_hex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+  "seed_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+  "warning": "The seed below is a TEST key. It exists so this vector is reproducible; it is not, and must never become, a key any deployment uses."
+}

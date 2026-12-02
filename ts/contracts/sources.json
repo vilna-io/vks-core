@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "name": "signer",
+      "repository": "https://github.com/vilna-io/vks-openapi",
+      "ref": "66c64287944075bfcad3f1d747c0be0f989d36c5",
+      "path": "signer/public.gen.yaml",
+      "snapshot": "signer.public.yaml",
+      "sha256": "4177721260c94ed3e39dac401d397ad9dfc0edd1e277ed3d026ba0364841af94"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+[tools]
+go = "1.27.4"
+golangci-lint = "2.15.0"
+
+[env]
+# Chain implementations must use the same pure-Go secp256k1 backend.
+CGO_ENABLED = "0"
+
+[settings]
+lockfile = true
+
+[tasks.test]
+description = "Test all modules against the current source tree"
+run = "go test ./... ./chaintest/... ./chain/evm/... ./chain/tron/... ./chain/bitcoin/..."
+
+[tasks."test:modules"]
+description = "Test each module with only its declared dependencies"
+run = """
+GOWORK=off go test ./...
+(cd chaintest && GOWORK=off go test ./...)
+(cd chain/evm && GOWORK=off go test ./...)
+(cd chain/tron && GOWORK=off go test ./...)
+(cd chain/bitcoin && GOWORK=off go test ./...)
+"""
+
+[tasks.generate]
+description = "Generate vocabulary, action enums, and canonical vectors"
+run = """
+go generate ./...
+go tool go-enum --values --file chain/evm/action.go --template configs/go-enum-header.tmpl
+go tool go-enum --values --file chain/tron/action.go --template configs/go-enum-header.tmpl
+go tool go-enum --values --file chain/bitcoin/action.go --template configs/go-enum-header.tmpl
+"""
+
+[tasks.verify]
+description = "Check generated artifacts without modifying the checkout"
+run = "bash mise-tasks/verify"
+
+[tasks.lint]
+description = "Lint each module against the current source tree"
+run = """
+golangci-lint run
+(cd chaintest && golangci-lint run)
+(cd chain/evm && golangci-lint run)
+(cd chain/tron && golangci-lint run)
+(cd chain/bitcoin && golangci-lint run)
+"""
+
+[tasks."lint:pins"]
+description = "Verify consistent independently resolvable root-module pins"
+run = "./mise-tasks/lint-pins"
+
+[tasks.fmt]
+description = "Format Go sources"
+run = "gofmt -w ."
+
+[tasks."ts:install"]
+description = "Install the SDK toolchain and dependencies"
+dir = "ts"
+run = "mise install && mise run install"
+
+[tasks."ts:check"]
+description = "Check the independently packaged TypeScript SDK"
+dir = "ts"
+run = "mise run check"
+
+[tasks."check:docs"]
+description = "Check README structure and local links"
+run = "python3 scripts/check-docs.py"
+
+[tasks."ci:verify"]
+description = "Check CI selection and required-job failure behavior"
+run = "python3 scripts/test-ci.py"
+
+[tasks.check]
+description = "Check generated artifacts, Go modules, and the SDK"
+depends = ["verify", "lint", "test", "test:modules", "lint:pins", "ts:check", "check:docs", "ci:verify"]
+
+[tasks."release:qualify"]
+description = "Qualify one Go module: mise run release:qualify -- MODULE vVERSION"
+run = "python3 scripts/release-go.py"

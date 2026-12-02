@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+module=github.com/vilna-io/vks-core
+root_version=
+for directory in chaintest chain/evm chain/tron chain/bitcoin; do
+    version=$(cd "$directory" && GOWORK=off go list -mod=readonly -m -f '{{.Version}}' "$module")
+    if [ -z "$version" ]; then
+        echo "missing root module requirement: $directory" >&2
+        exit 1
+    fi
+    if [ -z "$root_version" ]; then
+        root_version=$version
+    elif [ "$version" != "$root_version" ]; then
+        echo "root pin differs: $directory requires $version, expected $root_version" >&2
+        exit 1
+    fi
+done
+GOWORK=off go mod download "$module@$root_version"

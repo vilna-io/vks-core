@@ -1,0 +1,43 @@
+{
+  "note": "ERC-20 transfer review with self payment. The built transaction targets the token contract with zero native value and an empty authorization list. Fees are in wei; token amounts are in the token's smallest unit.",
+  "tx": {
+    "chain_id": "11155111",
+    "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "to": "0x8B9EfAA487bAf75a37588fa9A1603c10aF5508c2",
+    "amount": "10000000",
+    "nonce": "7",
+    "gas_limit": "60000",
+    "max_fee_per_gas": "30000000000",
+    "max_priority_fee_per_gas": "1000000000"
+  },
+  "body": {
+    "family": "evm",
+    "action": {
+      "kind": "erc20_transfer",
+      "chain_id": "11155111",
+      "payment": {
+        "mode": "self",
+        "nonce": "7",
+        "gas_limit": "60000",
+        "max_fee_per_gas": "30000000000",
+        "max_priority_fee_per_gas": "1000000000"
+      },
+      "event": {
+        "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "to": "0x8B9EfAA487bAf75a37588fa9A1603c10aF5508c2",
+        "amount": "10000000"
+      },
+      "built": {
+        "type": 2,
+        "to": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+        "value": "0",
+        "calldata": "0xa9059cbb0000000000000000000000008b9efaa487baf75a37588fa9a1603c10af5508c20000000000000000000000000000000000000000000000000000000000989680",
+        "nonce": "7",
+        "gas_limit": "60000",
+        "max_fee_per_gas": "30000000000",
+        "max_priority_fee_per_gas": "1000000000",
+        "authorization_list": []
+      }
+    }
+  }
+}

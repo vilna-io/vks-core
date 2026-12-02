@@ -1,0 +1,29 @@
+{
+  "note": "Public test vectors for SEC1 public keys and EIP-55 addresses. private_key_decimal records the deterministic test scalar; these keys must not hold funds. Tests decode public_key_hex directly. The digits-only case checks an address whose checksum does not change its spelling.",
+  "cases": [
+    {
+      "name": "generator point G (private key 1)",
+      "private_key_decimal": "1",
+      "public_key_hex": "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+      "address": "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf"
+    },
+    {
+      "name": "private key 2",
+      "private_key_decimal": "2",
+      "public_key_hex": "04c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee51ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a",
+      "address": "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF"
+    },
+    {
+      "name": "mixed case in the address's first characters",
+      "private_key_decimal": "4",
+      "public_key_hex": "04e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd1351ed993ea0d455b75642e2098ea51448d967ae33bfbdfe40cfe97bdc47739922",
+      "address": "0x1efF47bc3a10a45D4B230B5d10E37751FE6AA718"
+    },
+    {
+      "name": "digits-only address -- checksum leaves it unchanged",
+      "private_key_decimal": "3375153",
+      "public_key_hex": "048f6d92f445d771235129453c5aa675185299de20de26e64249295d94e0a2aab9fc0e35d35d9b038057bcc3292399864019de63b1c0562808f1544c679af8cd85",
+      "address": "0x5843445523839785817060355662461748389577"
+    }
+  ]
+}

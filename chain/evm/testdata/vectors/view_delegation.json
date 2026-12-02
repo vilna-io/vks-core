@@ -1,0 +1,19 @@
+{
+  "note": "Revocation review: payment and built are null because a sponsor's envelope carries the signed authorization. The event contains only the account nonce; the delegate is implicitly the zero address.",
+  "tx": {
+    "chain_id": "11155111",
+    "account_nonce": "2"
+  },
+  "body": {
+    "family": "evm",
+    "action": {
+      "kind": "delegation",
+      "chain_id": "11155111",
+      "payment": null,
+      "event": {
+        "account_nonce": "2"
+      },
+      "built": null
+    }
+  }
+}

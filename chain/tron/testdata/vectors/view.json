@@ -1,0 +1,26 @@
+{
+  "note": "Nested TronTransactionView for the native Nile transfer: family, network, expiration_unix_ms, ref_block_bytes, ref_block_hash, timestamp_unix_ms, action {kind,to,amount,fee_limit}. The view representation changes intentionally; native canonical payload, raw_data bytes and digest remain unchanged. Amounts and fee limits are decimal strings in sun.",
+  "tx": {
+    "to": "TYNYPqVYqj7Fv8CqV3AJZ4mmhNuAx7CxHe",
+    "amount": 1000000,
+    "ref_block_bytes_hex": "1234",
+    "ref_block_hash_hex": "0102030405060708",
+    "timestamp_unix_ms": 1757300000000,
+    "expiration_unix_ms": 1757303600000
+  },
+  "chain_gid": "tron:3448148188",
+  "body": {
+    "family": "tron",
+    "network": "Nile (tron:3448148188)",
+    "expiration_unix_ms": 1757303600000,
+    "ref_block_bytes": "1234",
+    "ref_block_hash": "0102030405060708",
+    "timestamp_unix_ms": 1757300000000,
+    "action": {
+      "kind": "transfer",
+      "to": "TYNYPqVYqj7Fv8CqV3AJZ4mmhNuAx7CxHe",
+      "amount": "1000000",
+      "fee_limit": "0"
+    }
+  }
+}

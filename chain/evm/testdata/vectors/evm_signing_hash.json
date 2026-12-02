@@ -1,0 +1,10 @@
+{
+  "note": "Canonical intent and EIP-1559 signing hash for a self-paid 0.005 ETH transfer on Sepolia. payload_hex uses this package's canonical codec. The digest can be checked using go-ethereum's DynamicFeeTx and LatestSignerForChainID.",
+  "cases": [
+    {
+      "name": "demo intent (Sepolia, generator-point-G recipient)",
+      "payload_hex": "0a080000000000000001080000000000aa36a7087472616e736665720473656c660800000000000000000800000000000052080b33303030303030303030300a313530303030303030302a3078374535463435353230393141363931323564354466436237623843323635393032393339354264661035303030303030303030303030303030",
+      "signing_hash": "8a27cd7c5229563ccaa4df0cae84599a0d72a4a4fa6d9c45073e2307fb658d04"
+    }
+  ]
+}

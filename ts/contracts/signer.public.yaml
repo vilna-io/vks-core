@@ -1,0 +1,4218 @@
+openapi: 3.1.0
+info:
+  title: VKS Signer API
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+  version: 0.14.0
+  description: |
+    HTTP API for local signer management with bearer authentication. The client supplies the signer instance's server URL.
+servers:
+  - url: /v1
+    description: Versioned signer API endpoint relative to the configured signer origin.
+security:
+  - Auth: []
+tags:
+  - name: local-auth
+    description: Local sessions, personal credentials, users and authentication policy.
+  - name: status
+    description: Local signer readiness and operational status.
+  - name: settings
+    description: Local manager-set settings, including the display name announced to a Hub.
+  - name: hub-pairing
+    description: The singleton verified relationship between this signer and one Hub.
+  - name: invitation
+    description: Incoming vault invitations and local manager decisions.
+  - name: vault
+    description: Read-only projections of vaults this signer holds a share in.
+  - name: account
+    description: Read-only projections of accounts this signer holds shares for.
+  - name: transaction
+    description: Incoming transaction intents and local manager decisions.
+  - name: audit-event
+    description: Append-only local audit evidence.
+paths:
+  /status:
+    get:
+      operationId: getStatus
+      summary: Get signer status
+      description: 'Read the local signer''s readiness, identity fingerprints, and Hub pairing state. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - status
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          description: The current signer status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /settings:
+    get:
+      operationId: getSettings
+      summary: Get settings
+      description: |
+        Access: authenticated owner only. No additional factor required. Operator and limited sessions forbidden. Read the local settings the manager sets before this signer pairs with a Hub. Answers 404 until settings have been written once: before that the resource does not exist. The name is its own absence: `name` stays absent until the manager sets it (a `PUT` carrying only `max_accounts` creates nameless settings), and while it is absent POST /hub-pairing/actions/begin answers 422 with code `signer.name_required`.
+      tags:
+        - settings
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          description: The current settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+    put:
+      operationId: updateSettings
+      summary: Update settings
+      description: |
+        Access: authenticated owner only. No additional factor required. Operator and limited sessions forbidden. Write the local settings: the display name this signer announces to a Hub, and the most accounts it will hold shares for. The update is partial — only the fields present are written, an empty object answers 400, and the response always carries the whole stored settings. The Hub holds the name unique case-insensitively but never decides anything on it, and never blocks pairing or a session over it; replacing the name re-announces it on the next hello.
+      tags:
+        - settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSettingsRequest'
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          description: The stored settings after the update.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /settings/rpc-sources:
+    get:
+      operationId: listRPCSources
+      summary: List local RPC source identities
+      description: 'Access: authenticated owner only using existing node management permission; operator and limited sessions forbidden. Returns only chain_gid and source_id, never endpoint or headers. Configuration does not activate signing networks.'
+      tags:
+        - settings
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          description: Configured source identities.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListRPCSourcesResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /settings/rpc-sources/{chain_gid}:
+    put:
+      operationId: replaceRPCSource
+      summary: Replace a local RPC source
+      description: 'Access: authenticated owner only using existing node management permission; operator and limited sessions forbidden. Full replacement generates a new UUID. Any syntactically valid CAIP-2 identifier is allowed. No probe or signing network activation. Credentials are write-only; validation errors never echo secret values.'
+      tags:
+        - settings
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - name: chain_gid
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceRPCSourceRequest'
+      responses:
+        '200':
+          description: New complete source identity.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RPCSource'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+    delete:
+      operationId: deleteRPCSource
+      summary: Delete a local RPC source
+      description: 'Access: authenticated owner only using existing node management permission; operator and limited sessions forbidden. Deleting an absent source is idempotent.'
+      tags:
+        - settings
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - name: chain_gid
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$
+      responses:
+        '204':
+          description: Source absent.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /hub-pairing:
+    get:
+      operationId: getHubPairing
+      summary: Get Hub pairing
+      description: 'Read the singleton Hub pairing state and its safe verified public projection. Access: authenticated owner only. No additional factor required. Operator and limited sessions forbidden.'
+      tags:
+        - hub-pairing
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          description: The current Hub pairing projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HubPairingResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /hub-pairing/actions/begin:
+    post:
+      operationId: beginHubPairing
+      summary: Begin Hub pairing
+      description: |
+        Access: authenticated owner only. No additional factor required. Operator and limited sessions forbidden. Exchange one enrollment token for a pending, manager-verifiable Hub identity projection. Answers 422 with code `signer.name_required` when the manager has not set a signer name yet: PUT /settings first.
+      tags:
+        - hub-pairing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BeginHubPairingRequest'
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          description: Pairing is pending local manager confirmation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeginHubPairingResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /hub-pairing/actions/confirm:
+    post:
+      operationId: confirmHubPairing
+      summary: Confirm Hub pairing
+      description: 'Commit the pending verified Hub identity as this signer''s singleton pairing. Access: authenticated owner only. No additional factor required. Operator and limited sessions forbidden.'
+      tags:
+        - hub-pairing
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          description: The committed Hub pairing projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HubPairingResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /hub-pairing/actions/cancel:
+    post:
+      operationId: cancelHubPairing
+      summary: Cancel Hub pairing
+      description: 'Discard any pending Hub pairing without changing an already committed pairing. Access: authenticated owner only. No additional factor required. Operator and limited sessions forbidden.'
+      tags:
+        - hub-pairing
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '204':
+          description: Any pending Hub pairing was discarded.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /invitations:
+    get:
+      operationId: listInvitations
+      summary: List invitations
+      description: 'List incoming vault invitations with typed pagination and stable ordering. Access: authenticated owner only. Operator and limited sessions forbidden.'
+      tags:
+        - invitation
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/invitationSort'
+      responses:
+        '200':
+          description: The page of invitations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListInvitationsResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /invitations/{invitation_id}:
+    get:
+      operationId: getInvitation
+      summary: Get invitation
+      description: |
+        Access: authenticated owner only. Operator and limited sessions forbidden. Get one invitation. An invitation is a vault projection in the `invited` state, so the invitation's id is the vault's id.
+      tags:
+        - invitation
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: The invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /invitations/{invitation_id}/actions/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept invitation
+      description: 'Commit the local owner''s acceptance of a pending vault invitation and return its updated projection. Access: authenticated owner only. Operator and limited sessions forbidden.'
+      tags:
+        - invitation
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: The invitation after the acceptance was committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /invitations/{invitation_id}/actions/reject:
+    post:
+      operationId: rejectInvitation
+      summary: Reject invitation
+      description: 'Commit the local manager''s rejection of a pending vault invitation and return its updated projection. Access: authenticated owner only. Operator and limited sessions forbidden.'
+      tags:
+        - invitation
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/InvitationId'
+      responses:
+        '200':
+          description: The invitation after the rejection was committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /vaults:
+    get:
+      operationId: listVaults
+      summary: List vaults
+      description: 'List vaults this signer holds a share in with typed pagination and stable ordering. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - vault
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/vaultSort'
+        - $ref: '#/components/parameters/vaultStates'
+      responses:
+        '200':
+          description: The page of vaults.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListVaultsResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /vaults/{vault_id}:
+    get:
+      operationId: getVault
+      summary: Get vault
+      description: 'Get one vault this signer holds a share in, by its id. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - vault
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/VaultId'
+      responses:
+        '200':
+          description: The vault.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VaultResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /accounts:
+    get:
+      operationId: listAccounts
+      summary: List accounts
+      description: 'List accounts this signer holds shares for with typed pagination and stable ordering. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - account
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/accountSort'
+      responses:
+        '200':
+          description: The page of accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAccountsResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /accounts/{account_id}:
+    get:
+      operationId: getAccount
+      summary: Get account
+      description: 'Get one account this signer holds shares for, by its id. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - account
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /transactions:
+    get:
+      operationId: listTransactions
+      summary: List transactions
+      description: 'List incoming transaction intents with typed pagination and stable ordering. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - transaction
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/transactionSort'
+        - $ref: '#/components/parameters/transactionStates'
+      responses:
+        '200':
+          description: The page of transactions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListTransactionsResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /transactions/{transaction_id}:
+    get:
+      operationId: getTransaction
+      summary: Get transaction
+      description: 'Get one transaction intent by its id. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - transaction
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: The transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /transactions/{transaction_id}/context:
+    get:
+      operationId: getTransactionContext
+      summary: Read optional local transaction context
+      description: 'Access: authenticated owner or operator. Limited sessions forbidden. Missing transaction is 404. Reads immutable local outpoints only; no URL, method or outpoint query parameters. Optional non-atomic observations never gate bodyless approval or change View.'
+      tags:
+        - transaction
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: Optional local observations bound to the immutable intent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionContext'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /transactions/{transaction_id}/actions/approve:
+    post:
+      operationId: approveTransaction
+      summary: Approve transaction
+      description: 'Commit the local manager''s approval of a pending transaction and return its updated projection. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - transaction
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: The transaction after the approval was committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /transactions/{transaction_id}/actions/reject:
+    post:
+      operationId: rejectTransaction
+      summary: Reject transaction
+      description: 'Commit the local manager''s rejection of a pending transaction and return its updated projection. Access: authenticated owner or operator. Limited sessions forbidden.'
+      tags:
+        - transaction
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: The transaction after the rejection was committed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /audit-events:
+    get:
+      operationId: listAuditEvents
+      summary: List audit events
+      description: 'List the signer''s append-only audit evidence with typed pagination and stable ordering. Access: authenticated owner only. Operator and limited sessions forbidden.'
+      tags:
+        - audit-event
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/auditEventSort'
+      responses:
+        '200':
+          description: The page of audit events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAuditEventsResponse'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+  /sessions:
+    post:
+      description: 'Access: anonymous. Incorrect login/password, deleted user and expired temporary credentials have identical code/title/detail, without fields or diagnostic headers. TOTP replay and expired codes are indistinguishable.'
+      operationId: createSession
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssuedResponse'
+          description: Successful operation.
+          headers:
+            Cache-Control:
+              description: Secrets are available only at issuance.
+              required: true
+              schema:
+                $ref: '#/components/schemas/IssuanceCacheControl'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      security: []
+      summary: Create session
+      tags:
+        - local-auth
+  /sessions/current:
+    delete:
+      description: 'Access: any valid flow. '
+      operationId: deleteCurrentSession
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Delete current session
+      tags:
+        - local-auth
+    get:
+      description: 'Access: any valid flow. GET never elevates flow. Wrong confirmation does not revoke bearer; GET current distinguishes session expiry. 503 or network failure does not imply logout. Required to optional preserves limited setup; disabled revokes it.'
+      operationId: getCurrentSession
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Get current session
+      tags:
+        - local-auth
+  /sessions/current/actions/verify-totp:
+    post:
+      description: 'Access: totp_required. Successful completion issues a new token and revokes the previous token. Wrong factor returns generic 401 without revoking bearer.'
+      operationId: verifyCurrentSessionTOTP
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyCurrentSessionTOTPRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssuedResponse'
+          description: Successful operation.
+          headers:
+            Cache-Control:
+              description: Secrets are available only at issuance.
+              required: true
+              schema:
+                $ref: '#/components/schemas/IssuanceCacheControl'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Verify current session totp
+      tags:
+        - local-auth
+  /sessions/current/actions/activate:
+    post:
+      description: 'Access: activation_required. Atomically set permanent password different from temporary password and consume first TOTP code through activate, never confirm. Only owner may change login; operator keeps assigned login. TOTP is required, optional or forbidden under required, optional or disabled policy. Success rotates token and revokes previous privileges.'
+      operationId: activateCurrentSession
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivateCurrentSessionRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssuedResponse'
+          description: Successful operation.
+          headers:
+            Cache-Control:
+              description: Secrets are available only at issuance.
+              required: true
+              schema:
+                $ref: '#/components/schemas/IssuanceCacheControl'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Activate current session
+      tags:
+        - local-auth
+  /me/totp/setup:
+    post:
+      description: 'Access: activation_required, totp_setup_required or authenticated. No request body. Draft expires after configured default 5 minutes; repeated setup replaces this session draft. Bound to session, user and credential generation. Draft and limited session never extend credential or absolute lifetime.'
+      operationId: createMeTOTPSetup
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TOTPSetupResponse'
+          description: Successful operation.
+          headers:
+            Cache-Control:
+              description: Secrets are available only at issuance.
+              required: true
+              schema:
+                $ref: '#/components/schemas/IssuanceCacheControl'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Create me totpsetup
+      tags:
+        - local-auth
+  /me/totp/setup/actions/confirm:
+    post:
+      description: 'Access: totp_setup_required or authenticated. Activation flow forbidden: submit first code atomically to activate. Limited totp_setup_required returns 200 with new token and revokes previous privileges, including after policy downgrade to optional; GET never elevates. Authenticated personal change requires old current factor, returns 204 and revokes all user sessions; log in again. Expired, replaced or stale own draft returns 409 auth.state_conflict; invalid factor returns generic 401 without bearer revocation.'
+      operationId: confirmMeTOTPSetup
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmMeTOTPSetupRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionIssuedResponse'
+          description: Successful operation.
+          headers:
+            Cache-Control:
+              description: Secrets are available only at issuance.
+              required: true
+              schema:
+                $ref: '#/components/schemas/IssuanceCacheControl'
+        '204':
+          description: Authenticated personal TOTP change completed; all sessions revoked.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Confirm me totpsetup
+      tags:
+        - local-auth
+  /me/totp/actions/disable:
+    post:
+      description: 'Access: authenticated. Required policy forbids disabling TOTP. Current factor required; revokes all user sessions. Wrong factor gives generic 401 without revocation.'
+      operationId: disableMeTOTP
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisableMeTOTPRequest'
+        required: true
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Disable me totp
+      tags:
+        - local-auth
+  /me/actions/change-password:
+    post:
+      description: 'Access: authenticated. Current factor required, never password plus TOTP; revokes all user sessions. Wrong factor gives generic 401 without revocation.'
+      operationId: changeMePassword
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeMePasswordRequest'
+        required: true
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Change me password
+      tags:
+        - local-auth
+  /users:
+    get:
+      description: 'Access: authenticated owner. Includes pending, active and deleted users; no role/status filters. Default -created_at; stable user_id tie-breaker.'
+      operationId: listUsers
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/userSort'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListUsersResponse'
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: List users
+      tags:
+        - local-auth
+    post:
+      description: 'Access: authenticated owner. Always creates pending operator. Lowercase login unique among nondeleted users; duplicate returns 409 user.login_conflict. No role, status or user_id injection. Lost issuance response cannot be replayed: inspect user then explicitly reset access.'
+      operationId: createUser
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserCredentialsIssuedResponse'
+          description: Successful operation.
+          headers:
+            Cache-Control:
+              description: Secrets are available only at issuance.
+              required: true
+              schema:
+                $ref: '#/components/schemas/IssuanceCacheControl'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Create user
+      tags:
+        - local-auth
+  /users/{user_id}:
+    get:
+      description: 'Access: authenticated owner. '
+      operationId: getUser
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Get user
+      tags:
+        - local-auth
+  /users/{user_id}/actions/reset-access:
+    post:
+      description: 'Access: authenticated owner. Owner reset forbidden with 422 user.owner_protected. Each successful reset issues a new temporary secret and revokes old credentials and sessions. Lost response cannot be replayed: inspect user then explicitly reset again.'
+      operationId: resetUserAccess
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetUserAccessRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserCredentialsIssuedResponse'
+          description: Successful operation.
+          headers:
+            Cache-Control:
+              description: Secrets are available only at issuance.
+              required: true
+              schema:
+                $ref: '#/components/schemas/IssuanceCacheControl'
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Reset user access
+      tags:
+        - local-auth
+  /users/{user_id}/actions/delete:
+    post:
+      description: 'Access: authenticated owner. Owner and self deletion forbidden with 422 user.owner_protected. Preserves history, revokes credentials and sessions; login may be reused with a new user_id.'
+      operationId: deleteUser
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteUserRequest'
+        required: true
+      responses:
+        '204':
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Delete user
+      tags:
+        - local-auth
+  /auth-settings:
+    get:
+      description: 'Access: authenticated owner. '
+      operationId: getAuthSettings
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSettingsResponse'
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Get auth settings
+      tags:
+        - local-auth
+    put:
+      description: 'Access: authenticated owner. Real change requires current factor under pretransition policy. Same value is no-op: confirmation optional, consumes no factor, revokes no sessions and changes no version. Required requires owner TOTP and revokes all sessions; disabled clears all TOTP and revokes all sessions. Required to optional preserves TOTP and sessions, including limited setup, which may complete without GET elevation. Response may arrive after owner token revocation.'
+      operationId: updateAuthSettings
+      parameters:
+        - $ref: '#/components/parameters/SignerActivity'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAuthSettingsRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSettingsResponse'
+          description: Successful operation.
+        '400':
+          $ref: '#/components/responses/invalidRequest'
+        '401':
+          $ref: '#/components/responses/unauthorized'
+        '403':
+          $ref: '#/components/responses/forbidden'
+        '404':
+          $ref: '#/components/responses/notFound'
+        '409':
+          $ref: '#/components/responses/conflict'
+        '422':
+          $ref: '#/components/responses/precondition'
+        '503':
+          $ref: '#/components/responses/unavailable'
+        default:
+          $ref: '#/components/responses/problem'
+      summary: Update auth settings
+      tags:
+        - local-auth
+components:
+  securitySchemes:
+    Auth:
+      type: http
+      scheme: bearer
+  parameters:
+    SignerActivity:
+      description: Only explicit human activity renews idle of a still valid session, bounded by absolute expiry. Ordinary polling does not renew idle; this signal is not proof of presence.
+      in: header
+      name: X-Signer-Activity
+      required: false
+      schema:
+        enum:
+          - active
+        type: string
+    limit:
+      name: limit
+      in: query
+      required: false
+      description: Items per page. Values above the service maximum of 100 are clamped, never rejected.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        default: 30
+    page:
+      name: page
+      in: query
+      required: false
+      description: The 1-based page number for this manager-facing offset-paginated collection.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        default: 1
+    invitationSort:
+      name: sort
+      in: query
+      required: false
+      description: Sort field, optionally prefixed with "-" for descending. Defaults to "-received_at"; storage appends vault ID as the unique tiebreaker.
+      schema:
+        type: string
+        enum:
+          - received_at
+          - -received_at
+          - expires_at
+          - -expires_at
+          - state
+          - -state
+        default: -received_at
+    InvitationId:
+      name: invitation_id
+      in: path
+      required: true
+      description: The invitation's id. An invitation is represented by the vault it invites to, so this is the vault's id.
+      schema:
+        type: string
+        format: uuid
+    vaultSort:
+      name: sort
+      in: query
+      required: false
+      description: Sort field, optionally prefixed with "-" for descending. Defaults to "-received_at"; storage appends vault ID as the unique tiebreaker.
+      schema:
+        type: string
+        enum:
+          - received_at
+          - -received_at
+          - state
+          - -state
+        default: -received_at
+    vaultStates:
+      name: state
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: Filter by signer-local state. Repeated values use OR semantics; duplicates do not duplicate rows. An absent or empty array imposes no state restriction. An empty string or unknown state value is invalid. Filtering applies before pagination, and pager totals describe the filtered collection.
+      schema:
+        type: array
+        maxItems: 4
+        items:
+          $ref: '#/components/schemas/VaultState'
+    VaultId:
+      name: vault_id
+      in: path
+      required: true
+      description: The vault's id.
+      schema:
+        type: string
+        format: uuid
+    accountSort:
+      name: sort
+      in: query
+      required: false
+      description: Sort field, optionally prefixed with "-" for descending. Defaults to "-created_at"; storage appends account ID as the unique tiebreaker.
+      schema:
+        type: string
+        enum:
+          - created_at
+          - -created_at
+          - state
+          - -state
+        default: -created_at
+    AccountId:
+      name: account_id
+      in: path
+      required: true
+      description: The account's id.
+      schema:
+        type: string
+        format: uuid
+    transactionSort:
+      name: sort
+      in: query
+      required: false
+      description: Sort field, optionally prefixed with "-" for descending. Defaults to "-received_at"; storage appends transaction ID as the unique tiebreaker.
+      schema:
+        type: string
+        enum:
+          - received_at
+          - -received_at
+          - expires_at
+          - -expires_at
+          - state
+          - -state
+        default: -received_at
+    transactionStates:
+      name: state
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: Filter by signer-local state. Repeated values use OR semantics; duplicates do not duplicate rows. An absent or empty array imposes no state restriction. An empty string or unknown state value is invalid. Filtering applies before pagination, and pager totals describe the filtered collection.
+      schema:
+        type: array
+        maxItems: 8
+        items:
+          $ref: '#/components/schemas/TransactionState'
+    TransactionId:
+      name: transaction_id
+      in: path
+      required: true
+      description: The transaction's id — the caller-minted intent id the hub carries as `transaction_id`.
+      schema:
+        type: string
+        format: uuid
+    auditEventSort:
+      name: sort
+      in: query
+      required: false
+      description: Sort field, optionally prefixed with "-" for descending. Defaults to "-created_at"; storage appends event ID as the unique tiebreaker.
+      schema:
+        type: string
+        enum:
+          - created_at
+          - -created_at
+          - sequence
+          - -sequence
+        default: -created_at
+    userSort:
+      name: sort
+      in: query
+      required: false
+      description: Defaults to -created_at; storage appends user_id as the unique tie-breaker.
+      schema:
+        type: string
+        enum:
+          - created_at
+          - -created_at
+          - login
+          - -login
+        default: -created_at
+    UserId:
+      description: Local user identifier.
+      in: path
+      name: user_id
+      required: true
+      schema:
+        format: uuid
+        type: string
+  schemas:
+    Problem:
+      type: object
+      description: |
+        RFC 9457 Problem+JSON for an unclassified or unresolved failure. Every problem this API answers carries `type` as `urn:vks:signer:error:<code>` and `code` as a stable `entity.reason` string enumerated in `x-codes` below; the per-status variants add `fields[]` where a request's own fields explain the failure.
+      x-codes:
+        - request.invalid
+        - auth.unauthorized
+        - auth.forbidden
+        - auth.state_conflict
+        - auth.policy_invalid
+        - auth.password_invalid
+        - user.login_conflict
+        - user.not_found
+        - user.state_invalid
+        - user.owner_protected
+        - signer.name_required
+        - signer.name_invalid
+        - signer.not_found
+        - signer.max_accounts_reached
+        - signer.settings_invalid
+        - pairing.token_malformed
+        - pairing.token_refused
+        - pairing.expired
+        - pairing.not_pending
+        - pairing.already_pending
+        - pairing.already_paired
+        - pairing.hub_unavailable
+        - pairing.hub_relay_mismatch
+        - pairing.hub_identity_mismatch
+        - pairing.hub_key_mismatch
+        - pairing.identity_rejected
+        - enrollment.token_invalid
+        - vault.sort_invalid
+        - vault.not_found
+        - vault.state_invalid
+        - vault.manifest_invalid
+        - vault.not_participant
+        - vault.access_rule_invalid
+        - vault.decision_invalid
+        - vault.decision_conflict
+        - vault.expired
+        - vault.not_invited
+        - vault.immutable_mismatch
+        - vault.account_in_progress
+        - ceremony.stale_attempt
+        - ceremony.expired
+        - ceremony.envelope_replay
+        - ceremony.invalid_envelope
+        - ceremony.native_state_lost
+        - ceremony.public_key_mismatch
+        - ceremony.attestation_invalid
+        - ceremony.identity_mismatch
+        - ceremony.unsupported_protocol
+        - ceremony.aborted
+        - transaction.not_found
+        - transaction.sort_invalid
+        - transaction.decision_invalid
+        - transaction.decision_conflict
+        - transaction.expired
+        - transaction.not_pending
+        - transaction.state_invalid
+        - transaction.immutable_mismatch
+        - transaction.not_approved
+        - transaction.result_superseded
+        - transaction.intent_refused
+        - transaction.chain_gid_unsupported
+        - account.sort_invalid
+        - account.not_found
+        - account.state_invalid
+        - account.suite_unsupported
+        - account.address_format_unsupported
+        - account.attempt_conflict
+        - account.attempt_not_remintable
+        - account.attempt_not_found
+        - account.certificate_conflict
+        - account.material_conflict
+        - account.material_unusable
+        - account.material_key_mismatch
+        - account.immutable_mismatch
+        - account.manifest_invalid
+        - audit.sort_invalid
+        - audit.payload_hash_invalid
+        - storage.failure
+        - backend.failure
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+          description: urn:vks:signer:error:<code>.
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+    APIState:
+      type: string
+      description: The local HTTP process lifecycle visible to a manager request.
+      enum:
+        - ready
+        - draining
+    Fingerprint:
+      type: string
+      pattern: ^sha256:[0-9a-f]{64}$
+      description: A stable non-secret fingerprint of public key bytes.
+    HubPairingState:
+      type: string
+      description: The singleton Hub relationship known to this API process.
+      enum:
+        - unpaired
+        - pending_confirmation
+        - paired
+    HubNameStatus:
+      type: string
+      description: |
+        What the Hub said about this signer's name in its most recent status response: `unknown` until the Hub has answered, `accepted` when the Hub holds this name for this signer, `conflict` when another node already holds the name.
+      enum:
+        - unknown
+        - accepted
+        - conflict
+    Status:
+      type: object
+      required:
+        - state
+        - signer_id
+        - name
+        - identity_fingerprint
+        - encryption_fingerprint
+        - pairing_state
+        - hub_name
+        - hub_name_status
+        - observed_at
+      properties:
+        state:
+          $ref: '#/components/schemas/APIState'
+        signer_id:
+          type: string
+          format: uuid
+          description: The durable identity of this signer deployment.
+        name:
+          type: string
+          description: The display name this signer announces to a Hub; empty until the manager sets one.
+        identity_fingerprint:
+          $ref: '#/components/schemas/Fingerprint'
+        encryption_fingerprint:
+          $ref: '#/components/schemas/Fingerprint'
+        pairing_state:
+          $ref: '#/components/schemas/HubPairingState'
+        hub_name:
+          type: string
+          description: The name the paired Hub currently holds for this signer; empty until the Hub has answered a hello.
+        hub_name_status:
+          $ref: '#/components/schemas/HubNameStatus'
+        observed_at:
+          type: string
+          format: date-time
+    StatusResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/Status'
+    ProblemFieldsItem:
+      type: object
+      required:
+        - name
+        - reason
+      properties:
+        name:
+          type: string
+        reason:
+          type: string
+    InvalidRequestProblem:
+      type: object
+      description: Kind InvalidArgument, returned with HTTP 400.
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemFieldsItem'
+    UnauthorizedProblem:
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        status:
+          maximum: 599
+          minimum: 100
+          type: integer
+        title:
+          type: string
+        type:
+          format: uri
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      type: object
+    ForbiddenProblem:
+      properties:
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        status:
+          maximum: 599
+          minimum: 100
+          type: integer
+        title:
+          type: string
+        type:
+          format: uri
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      type: object
+    UnavailableProblem:
+      type: object
+      description: Kind Unavailable, returned with HTTP 503.
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+    Settings:
+      type: object
+      required:
+        - max_accounts
+        - updated_at
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: |
+            The display name this signer announces to a Hub. Absent until the manager sets one — a `PUT /settings` carrying only `max_accounts` creates settings with no name, and while the name is absent pairing begin answers 422 `signer.name_required`.
+        max_accounts:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000
+          description: |
+            The most accounts this signer is willing to hold shares for across all vaults. A vault invitation that would exceed it is refused before any ceremony begins; the bound is the manager's own brake, not a protocol constant.
+        updated_at:
+          type: string
+          format: date-time
+          description: When the settings were last written.
+    SettingsResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/Settings'
+    NotFoundProblem:
+      type: object
+      description: Kind NotFound, returned with HTTP 404.
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+    UpdateSettingsRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: |
+        A partial update: only the fields present are written, an empty object answers 400, and the response always carries the whole stored settings.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The display name this signer announces to a Hub.
+        max_accounts:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000
+          description: The most accounts this signer is willing to hold shares for across all vaults.
+    RPCSource:
+      type: object
+      required:
+        - chain_gid
+        - source_id
+      properties:
+        chain_gid:
+          type: string
+          pattern: ^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$
+          description: Any syntactically valid CAIP-2 identifier; configuration does not activate signing network support.
+        source_id:
+          type: string
+          format: uuid
+          description: New opaque identity on every complete replacement.
+    ListRPCSourcesResponse:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RPCSource'
+    ReplaceRPCSourceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - endpoint
+      description: Complete replacement, not a patch. Omitted headers become empty. All endpoint and header values are secrets and must never be echoed in responses, errors, logs or audit events. No probe is performed on save.
+      properties:
+        endpoint:
+          type: string
+          format: uri
+          pattern: ^https?://
+          writeOnly: true
+          description: HTTP or HTTPS endpoint, including any credentials, path and query secrets.
+        headers:
+          type: object
+          writeOnly: true
+          additionalProperties:
+            type: string
+          description: HTTP headers; omission means an empty collection, never retention of previous credentials.
+    UnpairedHubPairing:
+      type: object
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          enum:
+            - unpaired
+    EnrollmentChallenge:
+      type: string
+      format: byte
+      minLength: 1
+      description: Opaque enrollment bytes retained for anti-substitution confirmation and signing.
+    PendingHubPairing:
+      type: object
+      required:
+        - state
+        - hub_id
+        - identity_public_key
+        - identity_fingerprint
+        - challenge
+        - endpoint
+        - expires_at
+      properties:
+        state:
+          type: string
+          enum:
+            - pending_confirmation
+        hub_id:
+          type: string
+          format: uuid
+        identity_public_key:
+          type: string
+          format: byte
+          description: The verified Hub identity public key, safe for manager comparison.
+        identity_fingerprint:
+          $ref: '#/components/schemas/Fingerprint'
+        challenge:
+          $ref: '#/components/schemas/EnrollmentChallenge'
+        endpoint:
+          type: string
+          format: uri
+          description: The verified Hub endpoint proposed by the enrollment exchange.
+        expires_at:
+          type: string
+          format: date-time
+          description: The pending enrollment expiry after which the manager must begin again.
+    PairedHubPairing:
+      type: object
+      required:
+        - state
+        - hub_id
+        - identity_public_key
+        - identity_fingerprint
+        - endpoint
+        - paired_at
+      properties:
+        state:
+          type: string
+          enum:
+            - paired
+        hub_id:
+          type: string
+          format: uuid
+        identity_public_key:
+          type: string
+          format: byte
+          description: The verified Hub identity public key committed by manager confirmation.
+        identity_fingerprint:
+          $ref: '#/components/schemas/Fingerprint'
+        endpoint:
+          type: string
+          format: uri
+        paired_at:
+          type: string
+          format: date-time
+          description: The time at which the singleton pairing was committed locally.
+    HubPairing:
+      oneOf:
+        - $ref: '#/components/schemas/UnpairedHubPairing'
+        - $ref: '#/components/schemas/PendingHubPairing'
+        - $ref: '#/components/schemas/PairedHubPairing'
+      discriminator:
+        propertyName: state
+        mapping:
+          unpaired: '#/components/schemas/UnpairedHubPairing'
+          pending_confirmation: '#/components/schemas/PendingHubPairing'
+          paired: '#/components/schemas/PairedHubPairing'
+    HubPairingResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/HubPairing'
+    BeginHubPairingRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - enrollment_token
+      properties:
+        enrollment_token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          writeOnly: true
+          description: A short-lived single-use Hub enrollment token held only for the pending pairing attempt.
+    BeginHubPairingResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/PendingHubPairing'
+    ConflictProblem:
+      type: object
+      description: Kind Conflict, returned with HTTP 409.
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+    PreconditionProblem:
+      type: object
+      description: Kind Precondition, returned with HTTP 422.
+      required:
+        - type
+        - title
+        - status
+        - code
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 100
+          maximum: 599
+        code:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProblemFieldsItem'
+    VaultState:
+      type: string
+      description: |
+        The signer-local lifecycle of one incoming vault invitation. The signer sees a vault only when its hub sends the invitation, and its own accept or reject is the only transition it ever drives; everything after `accepted` is ceremony progress the accounts list carries instead.
+      enum:
+        - invited
+        - accepted
+        - rejected
+        - expired
+      x-enumDescriptions:
+        invited: The hub's invitation arrived and waits on this manager's decision.
+        accepted: This signer accepted the vault manifest and holds its shares.
+        rejected: This signer rejected the vault manifest.
+        expired: The acceptance window closed before a decision landed.
+    Hash:
+      type: string
+      pattern: ^sha256:[0-9a-f]{64}$
+      description: A domain-separated SHA-256 digest formatted as "sha256:" plus lowercase hexadecimal.
+    VaultParticipant:
+      type: object
+      description: One co-participant of a vault as its manifest names it.
+      required:
+        - signer_id
+        - required
+        - identity_fingerprint
+        - encryption_fingerprint
+      properties:
+        signer_id:
+          type: string
+          format: uuid
+        required:
+          type: boolean
+          description: Whether the access rule names this participant as mandatory.
+        identity_fingerprint:
+          $ref: '#/components/schemas/Fingerprint'
+        encryption_fingerprint:
+          $ref: '#/components/schemas/Fingerprint'
+    AccessRule:
+      type: object
+      description: |
+        The vault access structure carried by the manifest, exposed for display. The signer does not re-derive quorums from this projection.
+      required:
+        - required_signer_ids
+        - additional_signer_ids
+        - threshold_k
+      properties:
+        required_signer_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Signer ids the rule names as mandatory.
+        additional_signer_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Signer ids eligible for the `threshold_k`-of-N optional set.
+        threshold_k:
+          type: integer
+          format: int64
+          minimum: 0
+          description: How many of `additional_signer_ids` a quorum needs besides every required signer.
+    Vault:
+      type: object
+      description: |
+        One vault this signer was invited to. The invitation routes return this resource in state `invited`; their `invitation_id` equals `vault_id`.
+      required:
+        - vault_id
+        - state
+        - vault_hash
+        - participants
+        - access_rule
+        - received_at
+        - expires_at
+      properties:
+        vault_id:
+          type: string
+          format: uuid
+          description: The vault's id, identical to the hub's `vault_id` and to the `invitation_id` in the routes.
+        state:
+          $ref: '#/components/schemas/VaultState'
+        vault_hash:
+          $ref: '#/components/schemas/Hash'
+          description: The vault manifest's hash — what the owner compares out of band before accepting.
+        participants:
+          type: array
+          items:
+            $ref: '#/components/schemas/VaultParticipant'
+        access_rule:
+          $ref: '#/components/schemas/AccessRule'
+        received_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: End of the acceptance window; a decision landing after it leaves the vault `expired`.
+        decided_at:
+          type: string
+          format: date-time
+          description: When this signer's acceptance or rejection was committed. Absent while `invited`.
+    Pager:
+      type: object
+      required:
+        - limit
+        - page
+        - order_by
+        - desc
+        - total
+        - total_pages
+      properties:
+        limit:
+          type: integer
+          format: int64
+          minimum: 1
+        page:
+          type: integer
+          format: int64
+          minimum: 1
+        order_by:
+          type: string
+        desc:
+          type: boolean
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        total_pages:
+          type: integer
+          format: int64
+          minimum: 1
+    ListInvitationsResponse:
+      type: object
+      description: |
+        One page of open invitations — vaults in state `invited`, the only state this route lists. Accepted, rejected and expired vaults live on `GET /vaults`, not here.
+      required:
+        - items
+        - pager
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vault'
+        pager:
+          $ref: '#/components/schemas/Pager'
+    VaultResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/Vault'
+    ListVaultsResponse:
+      type: object
+      required:
+        - items
+        - pager
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vault'
+        pager:
+          $ref: '#/components/schemas/Pager'
+    AddressFormat:
+      type: string
+      description: The address format an account derives its single address in.
+      enum:
+        - evm
+        - solana
+        - tron
+        - p2pkh
+        - p2sh
+        - p2wpkh
+        - p2wsh
+        - p2tr
+        - p2pkh-testnet
+        - p2sh-testnet
+        - p2wpkh-testnet
+        - p2wsh-testnet
+        - p2tr-testnet
+      x-enumDescriptions:
+        evm: 'EVM-compatible address. Format: 0x + 40 hex characters.'
+        solana: 'Solana address. Format: Base58 encoded, 32-44 characters.'
+        tron: 'Tron address. Format: Base58 encoded, starts with T.'
+        p2pkh: Pay-to-Public-Key-Hash (Legacy). Starts with 1.
+        p2sh: Pay-to-Script-Hash. Starts with 3.
+        p2wpkh: Pay-to-Witness-Public-Key-Hash (Native SegWit). Starts with bc1q, 42 characters.
+        p2wsh: Pay-to-Witness-Script-Hash (Native SegWit). Starts with bc1q, 62 characters.
+        p2tr: Pay-to-Taproot (BIP-341). Starts with bc1p, 62 characters.
+        p2pkh-testnet: Pay-to-Public-Key-Hash (Legacy testnet). Starts with m or n.
+        p2sh-testnet: Pay-to-Script-Hash (testnet). Starts with 2.
+        p2wpkh-testnet: Pay-to-Witness-Public-Key-Hash (Native SegWit testnet). Starts with tb1q, 42 characters.
+        p2wsh-testnet: Pay-to-Witness-Script-Hash (Native SegWit testnet). Starts with tb1q, 62 characters.
+        p2tr-testnet: Pay-to-Taproot (BIP-341 testnet). Starts with tb1p, 62 characters.
+    ChainFamily:
+      type: string
+      description: The blockchain family an account's address format belongs to.
+      enum:
+        - evm
+        - bitcoin
+        - tron
+        - solana
+    AccountState:
+      type: string
+      description: |
+        The signer-local lifecycle of an account of an accepted vault.
+      enum:
+        - provisioning
+        - active
+        - failed
+      x-enumDescriptions:
+        provisioning: The account's ceremonies have not converged on a certified key yet.
+        active: The signer holds its shares of a certified, address-bearing key.
+        failed: Provisioning failed terminally; `failure_code` names why.
+    Account:
+      type: object
+      description: |
+        One account of an accepted vault, exposing its address format, chain family, MPC suite, key epoch and signer-local state. This resource does not provide network-specific account parameters.
+      required:
+        - account_id
+        - vault_id
+        - address_format
+        - chain_family
+        - suite
+        - key_epoch
+        - state
+        - created_at
+        - updated_at
+      properties:
+        account_id:
+          type: string
+          format: uuid
+          description: The account's id, identical to the hub's `account_id`.
+        vault_id:
+          type: string
+          format: uuid
+          description: The accepted vault this account belongs to.
+        address_format:
+          $ref: '#/components/schemas/AddressFormat'
+        chain_family:
+          $ref: '#/components/schemas/ChainFamily'
+        suite:
+          type: string
+          minLength: 1
+          description: The MPC suite this account runs.
+        key_epoch:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The account's key epoch — 0 until its first DKG completes.
+        state:
+          $ref: '#/components/schemas/AccountState'
+        public_key:
+          type: string
+          format: byte
+          description: The account's converged public key, encoded per the suite's key profile. Absent until provisioning succeeds.
+        address:
+          type: string
+          minLength: 1
+          description: The single address derived from the public key for this account's address format. Absent until provisioning succeeds.
+        certificate_hash:
+          $ref: '#/components/schemas/Hash'
+          description: The published account certificate's hash. Absent until the account is certified.
+        failure_code:
+          type: string
+          minLength: 1
+          description: A stable `entity.reason` code naming why this account reached `failed`. Absent otherwise.
+        failure_detail:
+          type: string
+          minLength: 1
+          description: A human-readable companion to `failure_code`. Absent otherwise.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ListAccountsResponse:
+      type: object
+      required:
+        - items
+        - pager
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+        pager:
+          $ref: '#/components/schemas/Pager'
+    AccountResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/Account'
+    TransactionState:
+      type: string
+      description: The persisted signer-local lifecycle of one incoming transaction intent. No state asserts broadcast, network confirmation or a known global outcome.
+      enum:
+        - pending_decision
+        - approved
+        - rejected
+        - signing
+        - participation_completed
+        - signed
+        - failed
+        - expired
+      x-enumDescriptions:
+        pending_decision: The intent arrived and waits on this manager's decision.
+        approved: This signer approved the intent; signing has not begun.
+        rejected: This signer rejected the intent.
+        signing: This signer's local MPC work for this intent is ongoing.
+        participation_completed: This signer successfully completed its full local MPC call without storing a final result; sending an individual message is insufficient.
+        signed: This signer has stored the final signing result for this intent.
+        failed: Approval or signing failed terminally; `failure_code` names why.
+        expired: The intent's window closed before the flow completed.
+    EVMSelfPayment:
+      type: object
+      required:
+        - mode
+        - nonce
+        - gas_limit
+        - max_fee_per_gas
+        - max_priority_fee_per_gas
+      properties:
+        mode:
+          type: string
+          enum:
+            - self
+          description: This union's own discriminator — the account pays for its own action.
+        nonce:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The account's EVM nonce this transaction was built with — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        gas_limit:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: Gas limit for the transaction — a decimal string, never scientific notation, for the same reason as nonce.
+        max_fee_per_gas:
+          type: string
+          pattern: ^[0-9]+$
+          description: EIP-1559 fee cap, in wei — a decimal string, never scientific notation. The unit comes from the family, not the field name.
+        max_priority_fee_per_gas:
+          type: string
+          pattern: ^[0-9]+$
+          description: EIP-1559 priority fee, in wei — a decimal string, never scientific notation. The unit comes from the family, not the field name.
+    EVMAuthorizationHint:
+      type: object
+      required:
+        - delegate
+        - account_nonce
+      properties:
+        delegate:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The delegate contract's address this hint asks to authorize.
+        account_nonce:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The account's own EVM nonce this authorization tuple will be signed for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+    EVMSponsoredPayment:
+      type: object
+      required:
+        - mode
+        - sponsor
+        - delegate_nonce
+        - authorization
+      properties:
+        mode:
+          type: string
+          enum:
+            - sponsored
+          description: This union's own discriminator — a sponsor's envelope pays.
+        sponsor:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The sponsor account's own address — whose envelope carries this action's gas.
+        delegate_nonce:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The delegate contract's own nonce in the account's storage, spent by this action — the account's own EVM nonce is untouched.
+        authorization:
+          description: Present only on the account's first sponsored action, before it carries a delegate; null once it does.
+          oneOf:
+            - $ref: '#/components/schemas/EVMAuthorizationHint'
+            - type: 'null'
+    EVMPayment:
+      description: Who pays for this action's gas, and with what nonce.
+      oneOf:
+        - $ref: '#/components/schemas/EVMSelfPayment'
+        - $ref: '#/components/schemas/EVMSponsoredPayment'
+      discriminator:
+        propertyName: mode
+        mapping:
+          self: '#/components/schemas/EVMSelfPayment'
+          sponsored: '#/components/schemas/EVMSponsoredPayment'
+    EVMTransferEvent:
+      type: object
+      required:
+        - to
+        - value
+      properties:
+        to:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The recipient's address.
+        value:
+          type: string
+          pattern: ^[0-9]+$
+          description: The transferred amount, in wei — a decimal string. The unit comes from the family, not the field name.
+    EVMAuthorizationTuple:
+      type: object
+      required:
+        - chain_id
+        - delegate
+        - nonce
+        - y_parity
+        - r
+        - s
+      properties:
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The EVM numeric chain id this tuple is valid for, and only for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        delegate:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The delegate contract's address this tuple authorizes.
+        nonce:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The account's own EVM nonce this tuple is signed for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        y_parity:
+          type: integer
+          enum:
+            - 0
+            - 1
+          description: The signature's recovery parity bit.
+        r:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{64}$
+          description: The signature's r component, 32 bytes.
+        s:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{64}$
+          description: The signature's s component, 32 bytes.
+    EVMBuiltTransaction:
+      type: object
+      required:
+        - type
+        - to
+        - value
+        - calldata
+        - nonce
+        - gas_limit
+        - max_fee_per_gas
+        - max_priority_fee_per_gas
+        - authorization_list
+      properties:
+        type:
+          type: integer
+          enum:
+            - 2
+            - 4
+          description: The EVM transaction type — 2 (EIP-1559) or 4 (EIP-7702).
+        to:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The transaction's recipient address.
+        value:
+          type: string
+          pattern: ^[0-9]+$
+          description: Native currency moved by this transaction, in wei — a decimal string.
+        calldata:
+          type: string
+          pattern: ^0x([0-9a-fA-F]{2})*$
+          description: The transaction's input data, hex-encoded — empty ("0x") for a plain transfer.
+        nonce:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The account's EVM nonce this transaction was built with — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        gas_limit:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: Gas limit for the transaction — a decimal string, never scientific notation, for the same reason as nonce.
+        max_fee_per_gas:
+          type: string
+          pattern: ^[0-9]+$
+          description: EIP-1559 fee cap, in wei — a decimal string.
+        max_priority_fee_per_gas:
+          type: string
+          pattern: ^[0-9]+$
+          description: EIP-1559 priority fee, in wei — a decimal string.
+        authorization_list:
+          type: array
+          items:
+            $ref: '#/components/schemas/EVMAuthorizationTuple'
+          description: The EIP-7702 authorization tuples this transaction carries — empty for a type-2 transaction.
+    EVMTransferView:
+      type: object
+      required:
+        - kind
+        - chain_id
+        - payment
+        - event
+        - built
+      properties:
+        kind:
+          type: string
+          enum:
+            - transfer
+          description: This union's own discriminator — a plain native-currency transfer.
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The EVM numeric chain id this action was built for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        payment:
+          $ref: '#/components/schemas/EVMPayment'
+        event:
+          $ref: '#/components/schemas/EVMTransferEvent'
+        built:
+          description: The assembled, unsigned transaction ready to sign. Null exactly when this view's own result form is `ingredient` — a sponsored transfer becomes a signature a sponsor's envelope carries, never a broadcastable transaction of its own.
+          oneOf:
+            - $ref: '#/components/schemas/EVMBuiltTransaction'
+            - type: 'null'
+    EVMContractCallEvent:
+      type: object
+      required:
+        - to
+        - value
+        - data
+      properties:
+        to:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+        value:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 78
+          description: Attached native wei; the signer enforces the uint256 range.
+        data:
+          type: string
+          pattern: ^0x([0-9a-fA-F]{2})*$
+          description: Opaque calldata, including empty 0x.
+    EVMContractCallView:
+      type: object
+      required:
+        - kind
+        - chain_id
+        - payment
+        - event
+        - built
+      description: Opaque contract call without ABI decoding or simulation. Attached native value is not a bound on token effects or permission changes.
+      properties:
+        kind:
+          type: string
+          enum:
+            - contract_call
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+        payment:
+          $ref: '#/components/schemas/EVMPayment'
+        event:
+          $ref: '#/components/schemas/EVMContractCallEvent'
+        built:
+          description: Unsigned transaction, or null for a sponsored ingredient.
+          oneOf:
+            - $ref: '#/components/schemas/EVMBuiltTransaction'
+            - type: 'null'
+    EVMERC20TransferEvent:
+      type: object
+      required:
+        - token
+        - to
+        - amount
+      properties:
+        token:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The ERC-20 token contract's address.
+        to:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The token recipient's address.
+        amount:
+          type: string
+          pattern: ^[0-9]+$
+          description: The raw integer amount, in the token's own units, never wei — a decimal string.
+    EVMERC20TransferView:
+      type: object
+      required:
+        - kind
+        - chain_id
+        - payment
+        - event
+        - built
+      properties:
+        kind:
+          type: string
+          enum:
+            - erc20_transfer
+          description: This union's own discriminator — an ERC-20 token transfer.
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The EVM numeric chain id this action was built for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        payment:
+          $ref: '#/components/schemas/EVMPayment'
+        event:
+          $ref: '#/components/schemas/EVMERC20TransferEvent'
+        built:
+          description: The assembled, unsigned transaction ready to sign. Null exactly when this view's own result form is `ingredient`.
+          oneOf:
+            - $ref: '#/components/schemas/EVMBuiltTransaction'
+            - type: 'null'
+    EVMERC20ApproveEvent:
+      type: object
+      required:
+        - token
+        - spender
+        - amount
+      properties:
+        token:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The ERC-20 token contract's address.
+        spender:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The address granted the allowance.
+        amount:
+          type: string
+          pattern: ^[0-9]+$
+          description: The raw allowance amount, in the token's own units, never wei — a decimal string.
+    EVMERC20ApproveView:
+      type: object
+      required:
+        - kind
+        - chain_id
+        - payment
+        - event
+        - built
+      properties:
+        kind:
+          type: string
+          enum:
+            - erc20_approve
+          description: This union's own discriminator — an ERC-20 spending allowance grant.
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The EVM numeric chain id this action was built for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        payment:
+          $ref: '#/components/schemas/EVMPayment'
+        event:
+          $ref: '#/components/schemas/EVMERC20ApproveEvent'
+        built:
+          description: The assembled, unsigned transaction ready to sign. Null exactly when this view's own result form is `ingredient`.
+          oneOf:
+            - $ref: '#/components/schemas/EVMBuiltTransaction'
+            - type: 'null'
+    EVMDelegationEvent:
+      type: object
+      required:
+        - account_nonce
+      properties:
+        account_nonce:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The account's own EVM nonce this revocation's authorization tuple is signed for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+    EVMDelegationView:
+      type: object
+      required:
+        - kind
+        - chain_id
+        - payment
+        - event
+        - built
+      properties:
+        kind:
+          type: string
+          enum:
+            - delegation
+          description: This union's own discriminator — a revocation of the account's EIP-7702 delegate.
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The EVM numeric chain id this action was built for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        payment:
+          type: 'null'
+          description: Always null — a revocation produces an authorization tuple, not a transaction of its own, and never pays gas itself.
+        event:
+          $ref: '#/components/schemas/EVMDelegationEvent'
+        built:
+          type: 'null'
+          description: Always null — the same authorization tuple's signature is what `sponsor_delegation`'s own envelope carries; `delegation` itself never becomes a broadcastable transaction.
+    EVMSponsorEnvelopeEvent:
+      type: object
+      required:
+        - to
+        - authorization
+      properties:
+        to:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The sponsored account's own address.
+        authorization:
+          description: The signed authorization tuple, present only when the carried action's own payment included a fresh authorization hint; null otherwise. Always present as a key, never omitted — a caller should not have to tell "no authorization" apart from "not computed yet".
+          oneOf:
+            - $ref: '#/components/schemas/EVMAuthorizationTuple'
+            - type: 'null'
+    EVMSponsorEnvelopeView:
+      type: object
+      required:
+        - kind
+        - chain_id
+        - payment
+        - event
+        - built
+      properties:
+        kind:
+          type: string
+          enum:
+            - sponsor_envelope
+          description: This union's own discriminator — a sponsor's envelope for another account's action.
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The EVM numeric chain id this action was built for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        payment:
+          $ref: '#/components/schemas/EVMSelfPayment'
+        event:
+          $ref: '#/components/schemas/EVMSponsorEnvelopeEvent'
+        built:
+          $ref: '#/components/schemas/EVMBuiltTransaction'
+          description: The assembled, unsigned envelope transaction ready to sign — never null, an envelope always broadcasts.
+    EVMSponsorDelegationEvent:
+      type: object
+      required:
+        - to
+        - authorization
+      properties:
+        to:
+          type: string
+          pattern: ^0x[0-9a-fA-F]{40}$
+          description: The revoking account's own address.
+        authorization:
+          $ref: '#/components/schemas/EVMAuthorizationTuple'
+    EVMSponsorDelegationView:
+      type: object
+      required:
+        - kind
+        - chain_id
+        - payment
+        - event
+        - built
+      properties:
+        kind:
+          type: string
+          enum:
+            - sponsor_delegation
+          description: This union's own discriminator — a sponsor's envelope for a delegation revocation.
+        chain_id:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 20
+          description: The EVM numeric chain id this action was built for — a decimal string for every value, however small; a JSON number cannot carry a uint64 exactly past 2^53.
+        payment:
+          $ref: '#/components/schemas/EVMSelfPayment'
+        event:
+          $ref: '#/components/schemas/EVMSponsorDelegationEvent'
+        built:
+          $ref: '#/components/schemas/EVMBuiltTransaction'
+          description: The assembled, unsigned envelope transaction ready to sign — never null, an envelope always broadcasts.
+    EVMActionView:
+      description: What this EVM transaction does, and everything the signer computed about it — one member of the family's own closed action set, named by `kind`.
+      oneOf:
+        - $ref: '#/components/schemas/EVMTransferView'
+        - $ref: '#/components/schemas/EVMContractCallView'
+        - $ref: '#/components/schemas/EVMERC20TransferView'
+        - $ref: '#/components/schemas/EVMERC20ApproveView'
+        - $ref: '#/components/schemas/EVMDelegationView'
+        - $ref: '#/components/schemas/EVMSponsorEnvelopeView'
+        - $ref: '#/components/schemas/EVMSponsorDelegationView'
+      discriminator:
+        propertyName: kind
+        mapping:
+          transfer: '#/components/schemas/EVMTransferView'
+          contract_call: '#/components/schemas/EVMContractCallView'
+          erc20_transfer: '#/components/schemas/EVMERC20TransferView'
+          erc20_approve: '#/components/schemas/EVMERC20ApproveView'
+          delegation: '#/components/schemas/EVMDelegationView'
+          sponsor_envelope: '#/components/schemas/EVMSponsorEnvelopeView'
+          sponsor_delegation: '#/components/schemas/EVMSponsorDelegationView'
+    EVMTransactionView:
+      type: object
+      required:
+        - family
+        - action
+      description: 'The typed view of one EVM transaction intent: the family, and the action it carries.'
+      properties:
+        family:
+          type: string
+          enum:
+            - evm
+          description: The chain family this view is for — TransactionView's discriminator.
+        action:
+          $ref: '#/components/schemas/EVMActionView'
+    TronTransferView:
+      type: object
+      description: Native TRX transfer; a zero fee limit is valid.
+      required:
+        - kind
+        - to
+        - amount
+        - fee_limit
+      properties:
+        kind:
+          type: string
+          enum:
+            - transfer
+        to:
+          type: string
+          minLength: 1
+          description: Recipient Base58Check Tron address; the signer verifies address and checksum.
+        amount:
+          type: string
+          pattern: ^[0-9]+$
+          description: Amount in sun as a decimal string.
+        fee_limit:
+          type: string
+          pattern: ^[0-9]+$
+          description: Fee limit in sun as a decimal string.
+    TronContractCallView:
+      type: object
+      required:
+        - kind
+        - to
+        - value
+        - data
+        - fee_limit
+      description: Opaque TriggerSmartContract call, without ABI decoding or simulation. Attached native value does not bound token effects or permission changes.
+      properties:
+        kind:
+          type: string
+          enum:
+            - contract_call
+        to:
+          type: string
+          minLength: 1
+          description: Base58Check contract address; the signer verifies checksum.
+        value:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 19
+          description: Attached sun; the signer enforces the int64 range.
+        data:
+          type: string
+          pattern: ^0x([0-9a-fA-F]{2})*$
+        fee_limit:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 19
+          description: Sun; the signer enforces the int64 range.
+    TronTRC20TransferView:
+      type: object
+      description: TRC-20 transfer. The signer builds bounded calldata locally from token, recipient and amount.
+      required:
+        - kind
+        - token
+        - to
+        - amount
+        - fee_limit
+      properties:
+        kind:
+          type: string
+          enum:
+            - trc20_transfer
+        token:
+          type: string
+          minLength: 1
+          description: Token contract Base58Check Tron address; the signer verifies address and checksum.
+        to:
+          type: string
+          minLength: 1
+          description: Recipient Base58Check Tron address; the signer verifies address and checksum.
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 78
+          description: Token base units as a decimal string; the signer enforces the uint256 maximum.
+        fee_limit:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 19
+          description: Fee limit in sun as a decimal string; the signer enforces the int64 maximum.
+    TronAccountCreateView:
+      type: object
+      description: Create an ordinary account with protocol fee_limit zero (not a promise of zero network fees).
+      required:
+        - kind
+        - to
+      properties:
+        kind:
+          type: string
+          enum:
+            - account_create
+        to:
+          type: string
+          minLength: 1
+          description: Recipient Base58Check Tron address; the signer verifies address and checksum.
+    TronStakeView:
+      type: object
+      description: Stake TRX for the named resource; protocol fee_limit is zero (not a promise of zero network fees).
+      required:
+        - kind
+        - resource
+        - amount
+      properties:
+        kind:
+          type: string
+          enum:
+            - stake
+        resource:
+          type: string
+          enum:
+            - bandwidth
+            - energy
+          description: Resource named by the action.
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 19
+          description: Amount in sun as a decimal string; the signer enforces the int64 maximum.
+    TronDelegateResourceView:
+      type: object
+      description: Delegate resource without a lock period; protocol fee_limit is zero (not a promise of zero network fees).
+      required:
+        - kind
+        - to
+        - resource
+        - amount
+      properties:
+        kind:
+          type: string
+          enum:
+            - delegate_resource
+        to:
+          type: string
+          minLength: 1
+          description: Recipient Base58Check Tron address; the signer verifies address and checksum.
+        resource:
+          type: string
+          enum:
+            - bandwidth
+            - energy
+          description: Resource named by the action.
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 19
+          description: Amount in sun as a decimal string; the signer enforces the int64 maximum.
+    TronUndelegateResourceView:
+      type: object
+      description: Reclaim delegated resource; this is not a transfer or a resource guarantee. Protocol fee_limit is zero (not a promise of zero network fees).
+      required:
+        - kind
+        - to
+        - resource
+        - amount
+      properties:
+        kind:
+          type: string
+          enum:
+            - undelegate_resource
+        to:
+          type: string
+          minLength: 1
+          description: Recipient Base58Check Tron address; the signer verifies address and checksum.
+        resource:
+          type: string
+          enum:
+            - bandwidth
+            - energy
+          description: Resource named by the action.
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 19
+          description: Amount in sun as a decimal string; the signer enforces the int64 maximum.
+    TronUnstakeView:
+      type: object
+      description: Unstake TRX for the named resource; no maturity is asserted. Protocol fee_limit is zero (not a promise of zero network fees).
+      required:
+        - kind
+        - resource
+        - amount
+      properties:
+        kind:
+          type: string
+          enum:
+            - unstake
+        resource:
+          type: string
+          enum:
+            - bandwidth
+            - energy
+          description: Resource named by the action.
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 19
+          description: Amount in sun as a decimal string; the signer enforces the int64 maximum.
+    TronWithdrawUnstakedView:
+      type: object
+      description: Withdraw all matured amounts under network rules; no amount or destination is signed. Protocol fee_limit is zero (not a promise of zero network fees).
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - withdraw_unstaked
+    TronActionView:
+      oneOf:
+        - $ref: '#/components/schemas/TronTransferView'
+        - $ref: '#/components/schemas/TronContractCallView'
+        - $ref: '#/components/schemas/TronTRC20TransferView'
+        - $ref: '#/components/schemas/TronAccountCreateView'
+        - $ref: '#/components/schemas/TronStakeView'
+        - $ref: '#/components/schemas/TronDelegateResourceView'
+        - $ref: '#/components/schemas/TronUndelegateResourceView'
+        - $ref: '#/components/schemas/TronUnstakeView'
+        - $ref: '#/components/schemas/TronWithdrawUnstakedView'
+      discriminator:
+        propertyName: kind
+        mapping:
+          transfer: '#/components/schemas/TronTransferView'
+          contract_call: '#/components/schemas/TronContractCallView'
+          trc20_transfer: '#/components/schemas/TronTRC20TransferView'
+          account_create: '#/components/schemas/TronAccountCreateView'
+          stake: '#/components/schemas/TronStakeView'
+          delegate_resource: '#/components/schemas/TronDelegateResourceView'
+          undelegate_resource: '#/components/schemas/TronUndelegateResourceView'
+          unstake: '#/components/schemas/TronUnstakeView'
+          withdraw_unstaked: '#/components/schemas/TronWithdrawUnstakedView'
+    TronTransactionView:
+      type: object
+      description: Signer-computed approval facts, without RPC balances, resource estimates, maturity or execution claims. Owner is derived from the account MPC key. The signer verifies agreement between these facts and the signing message.
+      required:
+        - family
+        - network
+        - ref_block_bytes
+        - ref_block_hash
+        - timestamp_unix_ms
+        - expiration_unix_ms
+        - action
+      properties:
+        family:
+          type: string
+          enum:
+            - tron
+          description: TransactionView's chain-family discriminator.
+        network:
+          type: string
+          minLength: 1
+          description: Human-readable network label, e.g. "Nile (tron:3448148188)".
+        ref_block_bytes:
+          type: string
+          pattern: ^[0-9a-f]{4}$
+        ref_block_hash:
+          type: string
+          pattern: ^[0-9a-f]{16}$
+        timestamp_unix_ms:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+        expiration_unix_ms:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: End of the on-chain validity window, Unix milliseconds.
+        action:
+          $ref: '#/components/schemas/TronActionView'
+    BitcoinTransactionViewInput:
+      type: object
+      required:
+        - txid
+        - vout
+        - amount
+        - script_pubkey
+        - sequence
+      properties:
+        txid:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        vout:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]*$
+          maxLength: 19
+          description: Creator-supplied satoshi amount; the signer enforces the wire amount range.
+        script_pubkey:
+          type: string
+          pattern: ^([0-9a-f]{2})*$
+        sequence:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+    BitcoinTransactionViewOutput:
+      type: object
+      required:
+        - amount
+        - script_pubkey
+        - address
+      properties:
+        amount:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 19
+          description: Satoshi amount; the signer enforces the wire amount range.
+        script_pubkey:
+          type: string
+          pattern: ^([0-9a-f]{2})*$
+          description: Complete script, including an explicitly empty script.
+        address:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          description: Derived from a supported address script; null otherwise.
+    BitcoinActionView:
+      type: object
+      description: Ordered technical facts for either Bitcoin action. Input amounts are creator assertions, not network verification. Own-account outputs are not proven change. No script business interpretation is asserted.
+      required:
+        - kind
+        - version
+        - lock_time
+        - inputs
+        - outputs
+        - fee
+        - vsize
+      properties:
+        kind:
+          type: string
+          enum:
+            - transfer
+            - transaction
+        version:
+          type: integer
+          format: int32
+          minimum: -2147483648
+          maximum: 2147483647
+        lock_time:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+        inputs:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/BitcoinTransactionViewInput'
+        outputs:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/BitcoinTransactionViewOutput'
+        fee:
+          type: string
+          pattern: ^[0-9]+$
+          description: Computed fee in satoshi from the supplied amounts.
+        vsize:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000
+          description: Conservative pre-sign virtual-size estimate in vbytes, not a relay guarantee.
+    BitcoinTransactionView:
+      type: object
+      required:
+        - family
+        - network
+        - action
+      properties:
+        family:
+          type: string
+          enum:
+            - bitcoin
+        network:
+          type: string
+          minLength: 1
+        action:
+          $ref: '#/components/schemas/BitcoinActionView'
+    TransactionView:
+      description: The typed, family-specific view of a transaction intent shown to the manager in place of the retired description lines.
+      oneOf:
+        - $ref: '#/components/schemas/EVMTransactionView'
+        - $ref: '#/components/schemas/TronTransactionView'
+        - $ref: '#/components/schemas/BitcoinTransactionView'
+      discriminator:
+        propertyName: family
+        mapping:
+          evm: '#/components/schemas/EVMTransactionView'
+          tron: '#/components/schemas/TronTransactionView'
+          bitcoin: '#/components/schemas/BitcoinTransactionView'
+    ResultForm:
+      type: string
+      description: '`transaction`: `raw_tx` is ready to broadcast, `tx_hash` is its hash. `ingredient`: `raw_tx` is the chain-specific encoding of a sponsor''s envelope, `tx_hash` is the action''s digest.'
+      enum:
+        - transaction
+        - ingredient
+    TransactionDecision:
+      type: string
+      description: The committed local decision for a transaction intent.
+      enum:
+        - approved
+        - rejected
+    DecisionSource:
+      type: string
+      description: The local authority that produced a committed decision.
+      enum:
+        - manager
+    TransactionHash:
+      type: string
+      minLength: 1
+      description: A non-empty chain-specific transaction identifier, opaque to the signer API.
+    Transaction:
+      type: object
+      description: |
+        One transaction intent presented to this signer's manager. The signer exposes no opaque payload or network parameters: `view` is the typed, chain-specific intent. The intent hash is what the manager (or an auditor) compares against the hub's view, and `digests` are the exact messages the signing plan asks for, in order, so an operator can verify by eye that every signer computed the same ones. `state` is stored locally: `participation_completed` records successful completion of this signer's full local MPC call without a stored final result; `signed` requires a stored final result. Neither asserts broadcast, network confirmation or a known global outcome.
+      required:
+        - transaction_id
+        - account_id
+        - kind
+        - chain_gid
+        - view
+        - result_form
+        - digests
+        - intent_hash
+        - state
+        - received_at
+        - expires_at
+        - created_at
+        - updated_at
+      properties:
+        transaction_id:
+          type: string
+          format: uuid
+          description: The transaction's id — the caller-minted intent id the hub carries as `transaction_id`.
+        account_id:
+          type: string
+          format: uuid
+          description: The account this transaction signs against.
+        kind:
+          type: string
+          minLength: 1
+          description: The action this intent carries, read off the family's own action discriminator (`action.kind` for evm and tron) — a stable string this signer stores, never a closed enum this contract owns. Runtime enforces equality with the view action.
+        chain_gid:
+          type: string
+          minLength: 1
+          description: The CAIP-2 chain gid the intent targets, e.g. `eip155:11155111` for Sepolia.
+        view:
+          description: The family's typed approval view, computed at announcement time. Null exactly when `state` is `failed` and `failure_code` is `INTENT_INVALID` — the intent was rejected before a view could be computed. A consumer must test `view === null` directly rather than re-deriving the condition from `state` and `failure_code`.
+          oneOf:
+            - $ref: '#/components/schemas/TransactionView'
+            - type: 'null'
+        result_form:
+          description: 'The form of this intent''s result once signed, determined together with `view` at announcement time, so it is null under the same one condition: `state` is `failed` and `failure_code` is `INTENT_INVALID`. A consumer must test `result_form === null` directly rather than re-deriving the condition from `state` and `failure_code`.'
+          oneOf:
+            - $ref: '#/components/schemas/ResultForm'
+            - type: 'null'
+        digests:
+          type: array
+          minItems: 0
+          items:
+            type: string
+            pattern: ^0x[0-9a-f]{64}$
+          description: The exact messages this intent's signing plan asks for, in order — one for a plain action, two for the first sponsored action (the authorization tuple's digest, then the action's own digest), one per input for Bitcoin. The only values every signer is required to compute identically; shown so an operator can verify that agreement by eye. Empty exactly when `state` is `failed` and `failure_code` is `INTENT_INVALID` — no signing plan exists for an intent refused before View. A consumer must test whether `digests` is empty directly rather than re-deriving the condition from `state` and `failure_code`.
+        intent_hash:
+          $ref: '#/components/schemas/Hash'
+          description: The intent's canonical hash — the value compared against the hub's `intent_hash`.
+        state:
+          $ref: '#/components/schemas/TransactionState'
+        decision:
+          $ref: '#/components/schemas/TransactionDecision'
+        decision_source:
+          $ref: '#/components/schemas/DecisionSource'
+        decision_artifact_hash:
+          $ref: '#/components/schemas/Hash'
+        signing_attempt_id:
+          type: string
+          format: uuid
+          description: The hub-minted ceremony attempt this signing session runs under. Absent before `signing`.
+        transaction_hash:
+          $ref: '#/components/schemas/TransactionHash'
+          description: Absent for resultless `participation_completed`; never synthesized from local participation.
+        result_payload_hash:
+          $ref: '#/components/schemas/Hash'
+          description: Hash of the stored final result; absent for resultless `participation_completed`.
+        failure_code:
+          type: string
+          minLength: 1
+        failure_detail:
+          type: string
+          minLength: 1
+        received_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+          description: End of the intent's window; a decision landing after it leaves the transaction `expired`.
+        decided_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+          description: The recorded transaction update time, including local participation completion. Reading the transaction does not change this timestamp.
+    ListTransactionsResponse:
+      type: object
+      required:
+        - items
+        - pager
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        pager:
+          $ref: '#/components/schemas/Pager'
+    TransactionResponse:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/Transaction'
+    BitcoinPrevoutAvailable:
+      type: object
+      required:
+        - status
+        - amount
+        - script_pubkey
+        - best_block_hash
+      properties:
+        status:
+          type: string
+          enum:
+            - available
+        amount:
+          type: string
+          pattern: ^[0-9]+$
+          maxLength: 19
+          description: Exact satoshi amount observed through Bitcoin Core gettxout.
+        script_pubkey:
+          type: string
+          pattern: ^([0-9a-f]{2})*$
+        best_block_hash:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: Tip at observation, not the UTXO creation block.
+    BitcoinPrevoutNotFound:
+      type: object
+      required:
+        - status
+      description: Null gettxout result in the selected source's UTXO view including mempool; not proof of spent or invalid state.
+      properties:
+        status:
+          type: string
+          enum:
+            - not_found
+    BitcoinPrevoutUnavailable:
+      type: object
+      required:
+        - status
+        - reason
+      description: Sanitized RPC observation only. Local storage and authentication failures remain normal API errors.
+      properties:
+        status:
+          type: string
+          enum:
+            - unavailable
+        reason:
+          type: string
+          enum:
+            - not_configured
+            - timeout
+            - unreachable
+            - wrong_network
+            - invalid_response
+            - rpc_error
+    BitcoinPrevoutResult:
+      oneOf:
+        - $ref: '#/components/schemas/BitcoinPrevoutAvailable'
+        - $ref: '#/components/schemas/BitcoinPrevoutNotFound'
+        - $ref: '#/components/schemas/BitcoinPrevoutUnavailable'
+      discriminator:
+        propertyName: status
+        mapping:
+          available: '#/components/schemas/BitcoinPrevoutAvailable'
+          not_found: '#/components/schemas/BitcoinPrevoutNotFound'
+          unavailable: '#/components/schemas/BitcoinPrevoutUnavailable'
+    BitcoinPrevoutContext:
+      type: object
+      required:
+        - kind
+        - input_index
+        - source_id
+        - observed_at
+        - result
+      properties:
+        kind:
+          type: string
+          enum:
+            - bitcoin_prevout
+        input_index:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 499
+          description: Index in the immutable local Bitcoin intent.
+        source_id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Captured source identity; null when unconfigured. Replacement during lookup does not relabel results.
+        observed_at:
+          type: string
+          format: date-time
+          description: Local observation or attempt time.
+        result:
+          $ref: '#/components/schemas/BitcoinPrevoutResult'
+    TransactionContextItem:
+      oneOf:
+        - $ref: '#/components/schemas/BitcoinPrevoutContext'
+      discriminator:
+        propertyName: kind
+        mapping:
+          bitcoin_prevout: '#/components/schemas/BitcoinPrevoutContext'
+    TransactionContext:
+      type: object
+      required:
+        - intent_hash
+        - items
+      description: Optional local observations, never signing authority. Results are not an atomic snapshot and never modify intent, View, approval eligibility or readiness. Unsupported families or consumers return empty items.
+      properties:
+        intent_hash:
+          $ref: '#/components/schemas/Hash'
+        items:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/TransactionContextItem'
+    Login:
+      description: ASCII login compared lowercase; presentation preserved. No trim.
+      maxLength: 64
+      minLength: 1
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
+      type: string
+    HumanAuditActor:
+      type: object
+      required:
+        - kind
+        - user_id
+        - login_snapshot
+      properties:
+        kind:
+          type: string
+          enum:
+            - human
+        user_id:
+          type: string
+          format: uuid
+        login_snapshot:
+          $ref: '#/components/schemas/Login'
+    SystemAuditActor:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - system
+    HistoricalUnknownAuditActor:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - historical_unknown
+    AuditActor:
+      description: Owner-only attribution, excluded from canonical bytes and hashes. Historical unknown attribution never invents a user identity.
+      discriminator:
+        propertyName: kind
+        mapping:
+          human: '#/components/schemas/HumanAuditActor'
+          system: '#/components/schemas/SystemAuditActor'
+          historical_unknown: '#/components/schemas/HistoricalUnknownAuditActor'
+      oneOf:
+        - $ref: '#/components/schemas/HumanAuditActor'
+        - $ref: '#/components/schemas/SystemAuditActor'
+        - $ref: '#/components/schemas/HistoricalUnknownAuditActor'
+    AuditEventPayloadHash:
+      type: string
+      pattern: ^(sha256:[0-9a-f]{64})?$
+      description: Empty when the event has no payload; otherwise its canonical lowercase SHA-256 hash.
+    AuditEvent:
+      type: object
+      required:
+        - actor
+        - audit_event_id
+        - signer_id
+        - sequence
+        - event_type
+        - event_payload_hash
+        - canonical_hash
+        - created_at
+      properties:
+        actor:
+          $ref: '#/components/schemas/AuditActor'
+        audit_event_id:
+          type: string
+          format: uuid
+          description: Identifier of the audit event.
+        signer_id:
+          type: string
+          format: uuid
+        vault_id:
+          type: string
+          format: uuid
+          description: The vault this event is about — absent when the event is not about a vault.
+        account_id:
+          type: string
+          format: uuid
+          description: The account this event is about — absent when the event is not about an account.
+        sequence:
+          type: integer
+          format: int64
+          minimum: 0
+        event_type:
+          type: string
+          minLength: 1
+        event_payload_hash:
+          $ref: '#/components/schemas/AuditEventPayloadHash'
+        previous_event_hash:
+          $ref: '#/components/schemas/Hash'
+        canonical_hash:
+          $ref: '#/components/schemas/Hash'
+        decision_source:
+          $ref: '#/components/schemas/DecisionSource'
+        explanation:
+          type: string
+          minLength: 1
+        created_at:
+          type: string
+          format: date-time
+    ListAuditEventsResponse:
+      type: object
+      required:
+        - items
+        - pager
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        pager:
+          $ref: '#/components/schemas/Pager'
+    Password:
+      description: Unicode code points; backend also limits to 4096 UTF-8 bytes. No trim or normalization.
+      maxLength: 1024
+      minLength: 1
+      type: string
+      writeOnly: true
+    CreateSessionRequest:
+      additionalProperties: false
+      properties:
+        login:
+          $ref: '#/components/schemas/Login'
+        password:
+          $ref: '#/components/schemas/Password'
+      required:
+        - login
+        - password
+      type: object
+    IssuanceCacheControl:
+      enum:
+        - no-store
+      type: string
+    TOTPPolicy:
+      enum:
+        - disabled
+        - optional
+        - required
+      type: string
+    ActivationRequiredSessionFlow:
+      description: Policy downgrade required to optional preserves limited setup; disabled revokes. GET never auto-elevates.
+      properties:
+        activation_expires_at:
+          format: date-time
+          type: string
+        can_change_login:
+          type: boolean
+        state:
+          enum:
+            - activation_required
+          type: string
+        totp_policy:
+          $ref: '#/components/schemas/TOTPPolicy'
+      required:
+        - state
+        - totp_policy
+        - can_change_login
+        - activation_expires_at
+      type: object
+    AuthenticatedSessionFlow:
+      description: Policy downgrade required to optional preserves limited setup; disabled revokes. GET never auto-elevates.
+      properties:
+        state:
+          enum:
+            - authenticated
+          type: string
+        totp_enabled:
+          type: boolean
+        totp_policy:
+          $ref: '#/components/schemas/TOTPPolicy'
+      required:
+        - state
+        - totp_policy
+        - totp_enabled
+      type: object
+    TOTPRequiredSessionFlow:
+      description: Policy downgrade required to optional preserves limited setup; disabled revokes. GET never auto-elevates.
+      properties:
+        state:
+          enum:
+            - totp_required
+          type: string
+      required:
+        - state
+      type: object
+    TOTPSetupRequiredSessionFlow:
+      description: Policy downgrade required to optional preserves limited setup; disabled revokes. GET never auto-elevates.
+      properties:
+        state:
+          enum:
+            - totp_setup_required
+          type: string
+        totp_policy:
+          $ref: '#/components/schemas/TOTPPolicy'
+      required:
+        - state
+        - totp_policy
+      type: object
+    SessionFlow:
+      discriminator:
+        mapping:
+          activation_required: '#/components/schemas/ActivationRequiredSessionFlow'
+          authenticated: '#/components/schemas/AuthenticatedSessionFlow'
+          totp_required: '#/components/schemas/TOTPRequiredSessionFlow'
+          totp_setup_required: '#/components/schemas/TOTPSetupRequiredSessionFlow'
+        propertyName: state
+      oneOf:
+        - $ref: '#/components/schemas/ActivationRequiredSessionFlow'
+        - $ref: '#/components/schemas/TOTPRequiredSessionFlow'
+        - $ref: '#/components/schemas/TOTPSetupRequiredSessionFlow'
+        - $ref: '#/components/schemas/AuthenticatedSessionFlow'
+    UserRole:
+      enum:
+        - owner
+        - operator
+      type: string
+    SessionUser:
+      properties:
+        login:
+          $ref: '#/components/schemas/Login'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        user_id:
+          format: uuid
+          type: string
+      required:
+        - user_id
+        - login
+        - role
+      type: object
+    Session:
+      description: 'Configured defaults: full 12h, idle 30m, limited 10m. Absolute expiry never extends. Reads never elevate flow.'
+      properties:
+        expires_at:
+          format: date-time
+          type: string
+        flow:
+          $ref: '#/components/schemas/SessionFlow'
+        idle_expires_at:
+          format: date-time
+          type: string
+        user:
+          $ref: '#/components/schemas/SessionUser'
+      required:
+        - user
+        - expires_at
+        - idle_expires_at
+        - flow
+      type: object
+    SessionIssued:
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        token:
+          description: Opaque bearer from 32 random bytes, base64url without padding; issuance only.
+          type: string
+      required:
+        - token
+        - session
+      type: object
+    SessionIssuedResponse:
+      properties:
+        item:
+          $ref: '#/components/schemas/SessionIssued'
+      required:
+        - item
+      type: object
+    SessionResponse:
+      properties:
+        item:
+          $ref: '#/components/schemas/Session'
+      required:
+        - item
+      type: object
+    TOTPCode:
+      description: Six digits preserving leading zeros. SHA-1, 30 seconds, ±1 window; 20-byte server secret.
+      maxLength: 6
+      minLength: 6
+      pattern: ^[0-9]{6}$
+      type: string
+      writeOnly: true
+    VerifyCurrentSessionTOTPRequest:
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/TOTPCode'
+      required:
+        - code
+      type: object
+    NewPassword:
+      description: Permanent password of 8–1024 Unicode code points; backend also limits to 4096 UTF-8 bytes. No trim or normalization.
+      maxLength: 1024
+      minLength: 8
+      type: string
+      writeOnly: true
+    ActivationTOTP:
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/TOTPCode'
+        setup_id:
+          format: uuid
+          type: string
+      required:
+        - setup_id
+        - code
+      type: object
+    ActivateCurrentSessionRequest:
+      additionalProperties: false
+      properties:
+        login:
+          $ref: '#/components/schemas/Login'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+        totp:
+          $ref: '#/components/schemas/ActivationTOTP'
+      required:
+        - password
+      type: object
+    TOTPSetup:
+      properties:
+        expires_at:
+          format: date-time
+          type: string
+        otpauth_uri:
+          description: The setup secret is exposed only through this otpauth URI, which clients can render as a QR code.
+          format: uri
+          type: string
+        setup_id:
+          format: uuid
+          type: string
+      required:
+        - setup_id
+        - otpauth_uri
+        - expires_at
+      type: object
+    TOTPSetupResponse:
+      properties:
+        item:
+          $ref: '#/components/schemas/TOTPSetup'
+      required:
+        - item
+      type: object
+    PasswordConfirmation:
+      additionalProperties: false
+      properties:
+        kind:
+          enum:
+            - password
+          type: string
+        password:
+          $ref: '#/components/schemas/Password'
+      required:
+        - kind
+        - password
+      type: object
+    TOTPConfirmation:
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/TOTPCode'
+        kind:
+          enum:
+            - totp
+          type: string
+      required:
+        - kind
+        - code
+      type: object
+    Confirmation:
+      discriminator:
+        mapping:
+          password: '#/components/schemas/PasswordConfirmation'
+          totp: '#/components/schemas/TOTPConfirmation'
+        propertyName: kind
+      oneOf:
+        - $ref: '#/components/schemas/PasswordConfirmation'
+        - $ref: '#/components/schemas/TOTPConfirmation'
+    ConfirmMeTOTPSetupRequest:
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/TOTPCode'
+        confirmation:
+          $ref: '#/components/schemas/Confirmation'
+        setup_id:
+          format: uuid
+          type: string
+      required:
+        - setup_id
+        - code
+      type: object
+    DisableMeTOTPRequest:
+      additionalProperties: false
+      properties:
+        confirmation:
+          $ref: '#/components/schemas/Confirmation'
+      required:
+        - confirmation
+      type: object
+    ChangeMePasswordRequest:
+      additionalProperties: false
+      properties:
+        confirmation:
+          $ref: '#/components/schemas/Confirmation'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+      required:
+        - password
+        - confirmation
+      type: object
+    UserStatus:
+      enum:
+        - pending
+        - active
+        - deleted
+      type: string
+    User:
+      description: activation_expires_at is present only for pending users. Deleted users remain in history.
+      properties:
+        activation_expires_at:
+          format: date-time
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        login:
+          $ref: '#/components/schemas/Login'
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          $ref: '#/components/schemas/UserStatus'
+        totp_enabled:
+          type: boolean
+        updated_at:
+          format: date-time
+          type: string
+        user_id:
+          format: uuid
+          type: string
+      required:
+        - user_id
+        - login
+        - role
+        - status
+        - totp_enabled
+        - created_at
+        - updated_at
+      type: object
+    ListUsersResponse:
+      description: Includes pending, active and deleted users without status or role filters.
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/User'
+          type: array
+        pager:
+          $ref: '#/components/schemas/Pager'
+      required:
+        - items
+        - pager
+      type: object
+    CreateUserRequest:
+      additionalProperties: false
+      properties:
+        confirmation:
+          $ref: '#/components/schemas/Confirmation'
+        login:
+          $ref: '#/components/schemas/Login'
+      required:
+        - login
+        - confirmation
+      type: object
+    TemporaryCredentials:
+      properties:
+        expires_at:
+          format: date-time
+          type: string
+        temporary_password:
+          description: 32 independent random bytes, base64url without padding; configured default lifetime 24h.
+          type: string
+      required:
+        - temporary_password
+        - expires_at
+      type: object
+    UserCredentialsIssued:
+      properties:
+        credentials:
+          $ref: '#/components/schemas/TemporaryCredentials'
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+        - user
+        - credentials
+      type: object
+    UserCredentialsIssuedResponse:
+      properties:
+        item:
+          $ref: '#/components/schemas/UserCredentialsIssued'
+      required:
+        - item
+      type: object
+    UserResponse:
+      properties:
+        item:
+          $ref: '#/components/schemas/User'
+      required:
+        - item
+      type: object
+    ResetUserAccessRequest:
+      additionalProperties: false
+      properties:
+        confirmation:
+          $ref: '#/components/schemas/Confirmation'
+      required:
+        - confirmation
+      type: object
+    DeleteUserRequest:
+      additionalProperties: false
+      properties:
+        confirmation:
+          $ref: '#/components/schemas/Confirmation'
+      required:
+        - confirmation
+      type: object
+    AuthSettings:
+      description: TOTP is optional by default on a new node. Session lifetimes are not configurable through this API.
+      properties:
+        totp_policy:
+          $ref: '#/components/schemas/TOTPPolicy'
+      required:
+        - totp_policy
+      type: object
+    AuthSettingsResponse:
+      properties:
+        item:
+          $ref: '#/components/schemas/AuthSettings'
+      required:
+        - item
+      type: object
+    UpdateAuthSettingsRequest:
+      additionalProperties: false
+      properties:
+        confirmation:
+          $ref: '#/components/schemas/Confirmation'
+        totp_policy:
+          $ref: '#/components/schemas/TOTPPolicy'
+      required:
+        - totp_policy
+      type: object
+  responses:
+    problem:
+      description: An unclassified or unresolved failure.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    invalidRequest:
+      description: The request was malformed or failed validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/InvalidRequestProblem'
+    unauthorized:
+      content:
+        application/problem+json:
+          example:
+            code: auth.unauthorized
+            detail: Authentication required.
+            status: 401
+            title: Authentication required.
+            type: urn:vks:signer:error:auth.unauthorized
+          schema:
+            $ref: '#/components/schemas/UnauthorizedProblem'
+      description: Authentication required.
+      headers:
+        WWW-Authenticate:
+          description: Generic challenge without diagnostic reason.
+          required: true
+          schema:
+            enum:
+              - Bearer
+            type: string
+    forbidden:
+      content:
+        application/problem+json:
+          example:
+            code: auth.forbidden
+            detail: Access forbidden.
+            status: 403
+            title: Access forbidden.
+            type: urn:vks:signer:error:auth.forbidden
+          schema:
+            $ref: '#/components/schemas/ForbiddenProblem'
+      description: Access forbidden.
+    unavailable:
+      description: The signer API could not serve the request now; retrying may succeed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/UnavailableProblem'
+    notFound:
+      description: The requested local resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/NotFoundProblem'
+    conflict:
+      description: The request conflicts with an existing identity, decision, or in-flight action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ConflictProblem'
+    precondition:
+      description: The request is valid but the resource state does not permit this action.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/PreconditionProblem'

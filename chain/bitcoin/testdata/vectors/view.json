@@ -1,0 +1,61 @@
+{
+  "note": "The one JSON view View renders for this fixture's testnet4 transfer, in the bitcoin member's shape (signer contract 0.8.0, BitcoinTransactionView): family, inputs, outputs, fee, vsize, network. The account is key G (the address vectors' key); both inputs spend its P2WPKH outputs; the recipient is a foreign testnet address, and the change goes back to the account's own p2wpkh-testnet address. The txids are well-formed 64-hex placeholders -- View renders, it does not resolve UTXOs. value and fee carry no unit suffix -- the unit is satoshi, fixed by this family, not by the field name. The fee is 400000 - 300000 - 98000 = 2000 sat. vsize is VirtualSize's estimate for this transfer's two P2WPKH inputs and two outputs, the same number the relay-fee floor checked.",
+  "chain_gid": "bip122:00000000da84f2bafbbc53dee25a72ae",
+  "public_key_hex": "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+  "inputs": [
+    {
+      "txid": "8f907925d2ebe48765103e6845c06f1f1bb4f11335e59719cf0450d0d35d9b4a",
+      "vout": 0,
+      "amount_sat": 150000,
+      "script_pub_key_hex": "0014751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    {
+      "txid": "5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456",
+      "vout": 1,
+      "amount_sat": 250000,
+      "script_pub_key_hex": "0014751e76e8199196d454941c45d1b3a323f1433bd6"
+    }
+  ],
+  "to": "tb1qp853dkl45a55qrps2yj3ruy666sne30tqt7ggg",
+  "amount_sat": 300000,
+  "change_sat": 98000,
+  "body": {
+    "family": "bitcoin",
+    "network": "testnet4 (bip122:00000000da84f2bafbbc53dee25a72ae)",
+    "action": {
+      "kind": "transfer",
+      "version": 2,
+      "lock_time": 0,
+      "inputs": [
+        {
+          "txid": "8f907925d2ebe48765103e6845c06f1f1bb4f11335e59719cf0450d0d35d9b4a",
+          "vout": 0,
+          "amount": "150000",
+          "script_pubkey": "0014751e76e8199196d454941c45d1b3a323f1433bd6",
+          "sequence": 4294967293
+        },
+        {
+          "txid": "5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456",
+          "vout": 1,
+          "amount": "250000",
+          "script_pubkey": "0014751e76e8199196d454941c45d1b3a323f1433bd6",
+          "sequence": 4294967293
+        }
+      ],
+      "outputs": [
+        {
+          "address": "tb1qp853dkl45a55qrps2yj3ruy666sne30tqt7ggg",
+          "amount": "300000",
+          "script_pubkey": "001409e916dbf5a769400c30512511f09ad6a13cc5eb"
+        },
+        {
+          "address": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+          "amount": "98000",
+          "script_pubkey": "0014751e76e8199196d454941c45d1b3a323f1433bd6"
+        }
+      ],
+      "fee": "2000",
+      "vsize": 209
+    }
+  }
+}

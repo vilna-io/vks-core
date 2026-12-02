@@ -1,0 +1,9 @@
+{
+  "warning": "seed_hex is deterministic (32 zero bytes) and exists only so this vector is reproducible. Production code must never call identity.Generate with anything but crypto/rand.Reader.",
+  "seed_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+  "public_key_hex": "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29",
+  "fingerprint": "sha256:139e3940e64b5491722088d9a0d741628fc826e09475d341a780acde3c4b8070",
+  "body_hex": "0218766b732d636f7265206964656e7469747920766563746f72080000000000000001",
+  "domain": "VKS_VAULT_ACCEPTANCE_V1",
+  "signature_hex": "39740d93ea5c8ac44987242cf6a283cf62ea0db4a6f669c41fff7d69b546493b1d10111ebf014c9e48658f13777e1bbde4143aa4a870b2bb13951fcbadf6cc0e"
+}

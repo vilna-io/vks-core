@@ -1,0 +1,18 @@
+{
+  "canonical_hex": "0808000000000000000108000000000000000110019d000000007000800000000000000110019d000000007000800000000000000e1a6368616c6c656e67652d3031323334353637383961626364656620d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c977873720404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f08000001941f297c00",
+  "domain": "VKS_ENROLLMENT_CHALLENGE_V1",
+  "enrollment_challenge": {
+    "challenge_hex": "6368616c6c656e67652d30313233343536373839616263646566",
+    "encryption_public_key_hex": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+    "hub_id": "019d0000-0000-7000-8000-00000000000e",
+    "protocol_version": 1,
+    "signed_at_unix_ms": 1735689600000,
+    "signer_id": "019d0000-0000-7000-8000-000000000001",
+    "version": 1
+  },
+  "identity_public_key_hex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+  "identity_signature_hex": "5b2b728b2d8a7c4e9860235f2277460c8e7153501442f6df292997b20a422d0bcc4c77953e8ecc684751b4b413f347cf9f943d8e0dc50469fa0f967f82eb9309",
+  "note": "The signed bundle a signer produces during pairing. Both keys are covered by one signature, so whoever relays the exchange cannot swap either after the fact.",
+  "seed_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+  "warning": "The seed below is a TEST key. It exists so this vector is reproducible; it is not, and must never become, a key any deployment uses."
+}

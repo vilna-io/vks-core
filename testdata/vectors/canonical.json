@@ -1,0 +1,18 @@
+{
+  "note": "Canonical field encoding with domain-separated SHA-256: sha256(domain || 0x00 || canonical bytes).",
+  "cases": [
+    {
+      "name": "string, uint64, empty bytes",
+      "fields": [
+        {"kind": "string", "value": "hi"},
+        {"kind": "uint64", "value": 1},
+        {"kind": "bytes",  "value": ""}
+      ],
+      "canonical_hex": "0302686908000000000000000100",
+      "hash": {
+        "domain": "VKS_ACCOUNT_MANIFEST_V1",
+        "value": "sha256:f49b92f7f1220535d8844f258034ef39b6af198e351dc3a4da9fbd5ece877b99"
+      }
+    }
+  ]
+}

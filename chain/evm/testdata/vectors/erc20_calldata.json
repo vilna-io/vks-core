@@ -1,0 +1,17 @@
+{
+  "note": "ERC-20 ABI-encoded call vectors for chain/evm.ERC20TransferCalldata and chain/evm.ERC20ApproveCalldata: the four-byte selector (keccak256(\"transfer(address,uint256)\") = a9059cbb, keccak256(\"approve(address,uint256)\") = 095ea7b3) followed by two 32-byte words, the address and the amount, both left-padded -- 68 bytes. The recipient/spender is the same demo address view.json's erc20_transfer case pays; the transfer case's amount is ten USDC (10_000_000, 6 decimals), the approve case's five (5_000_000) -- two different amounts so the vector cannot pass by accidentally reusing one word for the other.",
+  "cases": [
+    {
+      "name": "transfer(address,uint256): 10 USDC",
+      "address": "0x8B9EfAA487bAf75a37588fa9A1603c10aF5508c2",
+      "amount": "10000000",
+      "calldata_hex": "a9059cbb0000000000000000000000008b9efaa487baf75a37588fa9a1603c10af5508c20000000000000000000000000000000000000000000000000000000000989680"
+    },
+    {
+      "name": "approve(address,uint256): 5 USDC",
+      "address": "0x8B9EfAA487bAf75a37588fa9A1603c10aF5508c2",
+      "amount": "5000000",
+      "calldata_hex": "095ea7b30000000000000000000000008b9efaa487baf75a37588fa9a1603c10af5508c200000000000000000000000000000000000000000000000000000000004c4b40"
+    }
+  ]
+}

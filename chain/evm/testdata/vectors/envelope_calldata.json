@@ -1,0 +1,19 @@
+{
+  "note": "EIP-7702 envelope for the reference transaction in authorization.json. The sponsor pays gas; the target is the sponsored account. Calldata comes from HandleOpsCalldata and the signing hash from go-ethereum's SetCodeTx, independently of this package's envelope builder.",
+  "chain_id": "11155111",
+  "to": "0xDe81c6702dDC96b4fD8ff71E63f212AB52df2eBb",
+  "nonce": "0",
+  "gas_limit": "134816",
+  "max_fee_per_gas": "2303209824",
+  "max_priority_fee_per_gas": "50000000",
+  "input_hex": "74fa41210000000000000000000000000000000000000000000000000000000000000060ad938c4359f8aad448f5afb2383b5124991b278321a1494fe8b5371004d44bd1cbdc0db5b9d6dadd92fd6770cb97ebe26d849b8aba1bce6a679f11af5ed91d1600000000000000000000000000000000000000000000000000000000000000548b9efaa487baf75a37588fa9a1603c10af5508c200000000000000000000000000000000000000000000000000038d7ea4c680000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "authorization": {
+    "chain_id": "11155111",
+    "delegate": "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3",
+    "nonce": "1",
+    "y_parity": 0,
+    "r": "f2eaa40112e5fd6509b9364e205b17406ddd3cb0137d204d72af7d3300a8c1ce",
+    "s": "22f693087ec13396f580bcd6db6f918226273955276504e42e520c572fc2a00c"
+  },
+  "signing_hash": "05b7c7001969c178369f0c4130874e74c9a93bb33bb01f068980a0e55ee78dd2"
+}

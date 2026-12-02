@@ -1,0 +1,57 @@
+{
+  "note": "The sponsor_envelope view contains the funding target and authorization, not a reconstructed inner business action. Synthetic fixture: sponsor key 1 and source key 2, signed independently of Assemble. The original ingredient carries a native transfer and a Sepolia installation authorization; built is a zero-value type-4 sponsor transaction.",
+  "tx": {
+    "chain_id": "11155111",
+    "to": "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF",
+    "nonce": "0",
+    "gas_limit": "134816",
+    "max_fee_per_gas": "2303209824",
+    "max_priority_fee_per_gas": "50000000",
+    "ingredient_hex": "0d080000000000000001080000000000000001548b9efaa487baf75a37588fa9a1603c10af5508c200000000000000000000000000000000000000000000000000038d7ea4c680000000000000000000000000000000000000000000000000000000000000000000080000000000000000200b48184919b1134f1cf444c536ece051e439a3c12bd11f5f4c53faf4d399a748208b4d91092f57e38395962f0a7a7ef462506b433c7f3ac625208b80d9b26dadd9080000000000000001080000000000aa36a72a30786133344531453338393039373430396141363546663337344166353042343032453441384635433308000000000000000108000000000000000020e3a0ebb2547ca41785327db37d4987857c77a7aa2a8431922b9c418a5f31b6ca20010bc9fe1292383b3a9ce6f08cd37e65f2a92cc1cb734c2f0839c2ad1b7d1711"
+  },
+  "body": {
+    "family": "evm",
+    "action": {
+      "kind": "sponsor_envelope",
+      "chain_id": "11155111",
+      "payment": {
+        "mode": "self",
+        "nonce": "0",
+        "gas_limit": "134816",
+        "max_fee_per_gas": "2303209824",
+        "max_priority_fee_per_gas": "50000000"
+      },
+      "event": {
+        "to": "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF",
+        "authorization": {
+          "chain_id": "11155111",
+          "delegate": "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3",
+          "nonce": "1",
+          "y_parity": 0,
+          "r": "0xe3a0ebb2547ca41785327db37d4987857c77a7aa2a8431922b9c418a5f31b6ca",
+          "s": "0x010bc9fe1292383b3a9ce6f08cd37e65f2a92cc1cb734c2f0839c2ad1b7d1711"
+        }
+      },
+      "built": {
+        "type": 4,
+        "to": "0x2B5AD5c4795c026514f8317c7a215E218DcCD6cF",
+        "value": "0",
+        "calldata": "0x74fa412100000000000000000000000000000000000000000000000000000000000000600b48184919b1134f1cf444c536ece051e439a3c12bd11f5f4c53faf4d399a7488b4d91092f57e38395962f0a7a7ef462506b433c7f3ac625208b80d9b26dadd900000000000000000000000000000000000000000000000000000000000000548b9efaa487baf75a37588fa9a1603c10af5508c200000000000000000000000000000000000000000000000000038d7ea4c680000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "nonce": "0",
+        "gas_limit": "134816",
+        "max_fee_per_gas": "2303209824",
+        "max_priority_fee_per_gas": "50000000",
+        "authorization_list": [
+          {
+            "chain_id": "11155111",
+            "delegate": "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3",
+            "nonce": "1",
+            "y_parity": 0,
+            "r": "0xe3a0ebb2547ca41785327db37d4987857c77a7aa2a8431922b9c418a5f31b6ca",
+            "s": "0x010bc9fe1292383b3a9ce6f08cd37e65f2a92cc1cb734c2f0839c2ad1b7d1711"
+          }
+        ]
+      }
+    }
+  }
+}

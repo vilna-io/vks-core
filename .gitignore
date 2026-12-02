@@ -1,0 +1,5 @@
+/bin/
+*.out
+
+.worktrees/
+__pycache__/

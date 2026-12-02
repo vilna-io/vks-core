@@ -1,0 +1,61 @@
+name: Release Go module
+on:
+  workflow_dispatch:
+    inputs:
+      module:
+        description: Module directory
+        type: choice
+        required: true
+        options: ['.', 'chaintest', 'chain/bitcoin', 'chain/evm', 'chain/tron']
+      version:
+        description: Candidate Go version (vMAJOR.MINOR.PATCH)
+        type: string
+        required: true
+      publish:
+        description: Create the qualified source tag
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.module }}-${{ inputs.version }}
+  cancel-in-progress: false
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.qualify.outputs.tag }}
+      source: ${{ steps.qualify.outputs.source }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: '2026.12.0'
+          install: false
+      - name: Install root tools
+        run: |
+          mise trust mise.toml
+          mise install --locked
+      - id: qualify
+        env:
+          MODULE: ${{ inputs.module }}
+          VERSION: ${{ inputs.version }}
+        run: mise exec -- python3 scripts/release-go.py "$MODULE" "$VERSION"
+  publish:
+    needs: qualify
+    if: ${{ inputs.publish && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create immutable source tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.qualify.outputs.tag }}
+          SOURCE: ${{ needs.qualify.outputs.source }}
+        run: gh api --method POST "repos/$GH_REPO/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$SOURCE"

@@ -1,0 +1,21 @@
+{
+  "note": "One key/message/signature triple per key profile, each of which must verify. Provenance is deliberately external to this module: the secp256k1 triple is the first case of secp256k1.json -- public key of private key 1 (the generator point G), digest = SHA-256 of 'vks-core secp256k1 vector', and the RFC 6979 deterministic low-S signature that coincurve 21.0.0 and pure-Python ecdsa 0.19.2 produced independently and agreed on byte for byte. The ed25519 triple is RFC 8032 section 7.1 TEST 2 verbatim: a published vector, so a profile that agreed only with the Go standard library it calls would still have to agree with the RFC here. Both triples are checked through keyprofile.For(suite).Verify, and the same key is checked through ValidatePublicKey. The rejection cases -- compressed keys, off-curve points, non-canonical y, high S -- carry no vector file: they are constructed by arithmetic in keyprofile_test.go, where the construction is the evidence.",
+  "profiles": [
+    {
+      "name": "secp256k1 via the ECDSA suite",
+      "suite": "cb-mpc/ecdsa-mp-ac/v1",
+      "curve": "secp256k1",
+      "public_key_hex": "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+      "message_hex": "327ac2c026d6894942994543bd77fb027cc0b214a3bdef4fa8a1e3304ac02188",
+      "signature_hex": "304402206bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fd0220200150d202f4fb9c91efb213b01eb0445d5548c9ce8c4745549f91d70551491c"
+    },
+    {
+      "name": "ed25519 via the EdDSA suite (RFC 8032 section 7.1 TEST 2)",
+      "suite": "cb-mpc/eddsa-mp-ac/v1",
+      "curve": "ed25519",
+      "public_key_hex": "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+      "message_hex": "72",
+      "signature_hex": "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"
+    }
+  ]
+}

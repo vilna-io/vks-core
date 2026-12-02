@@ -1,0 +1,78 @@
+{
+  "note": "secp256k1 boundary vectors for ParseDER / IsLowS / Verify / RecoverParity. Every case is run through all four functions and checked against both the value and the sentinel error it must wrap; an empty *_error means the call must succeed. All seven cases share one public key and one digest: public_key_hex is the SEC1 uncompressed point for private key 1 (the generator point G, the same value evm_address.json's case 1 carries), and digest_hex is SHA-256 of digest_preimage. Cases 4-6 pass ParseDER and fail in Verify -- that is not a typo: ParseDER checks strict positivity, a width of at most 32 bytes and canonical encoding (byte-exact re-encode of the parsed components), but not the group-order cutoff -- and r = n is positive, canonical and fits in 32 bytes; the cutoff belongs to ModNScalar.SetByteSlice, i.e. to Verify. Each of the three asserts both stages, and that is exactly as far as the claim goes: a cutoff that migrated from Verify into ParseDER fails this file rather than passing quietly. What these cases do NOT prove is that the cutoff lives in Verify's own two `>= N` rejections -- delete both and the suite stays green, because SetByteSlice reduces r = n to 0 and r = n+1 to 1, and dcrd's own Verify rejects the reduced signature anyway. Those two lines are a faithful port of go-ethereum's branch and stay, but code review holds them, not a test. The group order n is 115792089237316195423570985008687907852837564279074904382605163141518161494337, so cases 4-6 can be read off the hex by eye. Provenance: no value here was produced by the implementation it checks. The public key and the RFC6979 deterministic signature (r, s and the recovery bit v) were computed twice, by coincurve 21.0.0 (bindings to libsecp256k1) and by the pure-Python ecdsa 0.19.2 package with its RFC6979 nonce and the low-S canonicalisation done by hand, and the two agreed byte for byte; the DER framing was hand-rolled in Python, a third encoder independent of Go's encoding/asn1. Case 2's high-S twin was confirmed to verify mathematically by pure-Python ecdsa, which does not enforce low-S -- so Verify's rejection of it is policy inherited from libsecp256k1, not arithmetic. For cases 4-7, libsecp256k1 recovery was run for both v in {0, 1} and neither yields the generator point, which is what recover_parity_error records.",
+  "digest_preimage": "vks-core secp256k1 vector",
+  "digest_hex": "327ac2c026d6894942994543bd77fb027cc0b214a3bdef4fa8a1e3304ac02188",
+  "public_key_hex": "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+  "cases": [
+    {
+      "name": "valid low-S signature by private key 1 over the digest",
+      "der_hex": "304402206bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fd0220200150d202f4fb9c91efb213b01eb0445d5548c9ce8c4745549f91d70551491c",
+      "parse_der_error": "",
+      "rs_hex": "6bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fd200150d202f4fb9c91efb213b01eb0445d5548c9ce8c4745549f91d70551491c",
+      "is_low_s": true,
+      "verify_error": "",
+      "recover_parity": 1,
+      "recover_parity_error": ""
+    },
+    {
+      "name": "high-S twin: s replaced by n-s, mathematically valid, rejected as malleable",
+      "der_hex": "304502206bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fd022100dffeaf2dfd0b04636e104dec4fe14fba5d59941ce0bc58f66b32ccb5cae4f825",
+      "parse_der_error": "",
+      "rs_hex": "6bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fddffeaf2dfd0b04636e104dec4fe14fba5d59941ce0bc58f66b32ccb5cae4f825",
+      "is_low_s": false,
+      "verify_error": "ErrSignatureInvalid",
+      "recover_parity": 0,
+      "recover_parity_error": ""
+    },
+    {
+      "name": "s = 0",
+      "der_hex": "302502206bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fd020100",
+      "parse_der_error": "ErrSignatureMalformed",
+      "rs_hex": "",
+      "is_low_s": null,
+      "verify_error": "ErrSignatureMalformed",
+      "recover_parity": null,
+      "recover_parity_error": "ErrSignatureMalformed"
+    },
+    {
+      "name": "r = n (the group order itself)",
+      "der_hex": "3045022100fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd03641410220200150d202f4fb9c91efb213b01eb0445d5548c9ce8c4745549f91d70551491c",
+      "parse_der_error": "",
+      "rs_hex": "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141200150d202f4fb9c91efb213b01eb0445d5548c9ce8c4745549f91d70551491c",
+      "is_low_s": true,
+      "verify_error": "ErrSignatureInvalid",
+      "recover_parity": null,
+      "recover_parity_error": "ErrSignatureInvalid"
+    },
+    {
+      "name": "s = n (the group order itself)",
+      "der_hex": "304502206bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fd022100fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141",
+      "parse_der_error": "",
+      "rs_hex": "6bd20433994cda605ea411aa8d4cb6f80d7202967c2c22b9bdf117b20fea81fdfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141",
+      "is_low_s": false,
+      "verify_error": "ErrSignatureInvalid",
+      "recover_parity": null,
+      "recover_parity_error": "ErrSignatureInvalid"
+    },
+    {
+      "name": "r = n + 1",
+      "der_hex": "3045022100fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd03641420220200150d202f4fb9c91efb213b01eb0445d5548c9ce8c4745549f91d70551491c",
+      "parse_der_error": "",
+      "rs_hex": "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364142200150d202f4fb9c91efb213b01eb0445d5548c9ce8c4745549f91d70551491c",
+      "is_low_s": true,
+      "verify_error": "ErrSignatureInvalid",
+      "recover_parity": null,
+      "recover_parity_error": "ErrSignatureInvalid"
+    },
+    {
+      "name": "r = 1, s = 1: syntactically flawless, related to nothing",
+      "der_hex": "3006020101020101",
+      "parse_der_error": "",
+      "rs_hex": "00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000001",
+      "is_low_s": true,
+      "verify_error": "ErrSignatureInvalid",
+      "recover_parity": null,
+      "recover_parity_error": "ErrSignatureInvalid"
+    }
+  ]
+}

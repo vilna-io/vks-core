@@ -1,0 +1,35 @@
+{
+  "note": "Sponsored transfer review using the deterministic demo account, not the reference transaction's account. The installation authorization is the first digest and the action is second. built is null because assembly produces an ingredient rather than a broadcast-ready transaction.",
+  "tx": {
+    "chain_id": "11155111",
+    "to": "0x8B9EfAA487bAf75a37588fa9A1603c10aF5508c2",
+    "value": "1000000000000000",
+    "sponsor": "0x8b353299baf186027B060E9666986EF3bB70cD65",
+    "delegate_nonce": "0",
+    "authorization": {
+      "delegate": "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3",
+      "account_nonce": "1"
+    }
+  },
+  "body": {
+    "family": "evm",
+    "action": {
+      "kind": "transfer",
+      "chain_id": "11155111",
+      "payment": {
+        "mode": "sponsored",
+        "sponsor": "0x8b353299baf186027B060E9666986EF3bB70cD65",
+        "delegate_nonce": "0",
+        "authorization": {
+          "delegate": "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3",
+          "account_nonce": "1"
+        }
+      },
+      "event": {
+        "to": "0x8B9EfAA487bAf75a37588fa9A1603c10aF5508c2",
+        "value": "1000000000000000"
+      },
+      "built": null
+    }
+  }
+}

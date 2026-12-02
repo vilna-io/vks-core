@@ -1,0 +1,23 @@
+{
+  "note": "Public key -> Base58Check address vectors for chain/tron.DeriveAddress. private_key_decimal is informational only (the test decodes public_key_hex directly, never the private key) and records how each public key was produced: the SEC1 uncompressed secp256k1 point for that private key. The cases reuse the same well-known keys chain/evm/testdata/vectors/evm_address.json pins, so one account key's EVM and Tron addresses stay cross-checkable by eye. Every address was independently re-derived outside this module and outside gotron-sdk with the cryptostd/tron_address reference implementation (vks-lab workspace; Base58Check via btcsuite's base58.CheckEncode over 0x41 || Keccak-256(pub[1:])[12:]), which agreed byte-for-byte.",
+  "cases": [
+    {
+      "name": "generator point G (private key 1)",
+      "private_key_decimal": "1",
+      "public_key_hex": "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+      "address": "TMVQGm1qAQYVdetCeGRRkTWYYrLXuHK2HC"
+    },
+    {
+      "name": "private key 2",
+      "private_key_decimal": "2",
+      "public_key_hex": "04c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee51ae168fea63dc339a3c58419466ceaeef7f632653266d0e1236431a950cfe52a",
+      "address": "TDvSsdrNM5eeXNL3czpa6AxLDHZA9nwe9K"
+    },
+    {
+      "name": "private key 4",
+      "private_key_decimal": "4",
+      "public_key_hex": "04e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd1351ed993ea0d455b75642e2098ea51448d967ae33bfbdfe40cfe97bdc47739922",
+      "address": "TCo75zcxTuWn5nnFqZUeK5socdVnG11f2T"
+    }
+  ]
+}

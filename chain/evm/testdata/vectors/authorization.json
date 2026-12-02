@@ -1,0 +1,11 @@
+{
+  "note": "EIP-7702 authorization from Sepolia transaction 0x7b793f20ae4680930091cf5e4c89a8aac8a282af55d5759fd66e7065cafb516b, block 11671164, installing the Dfns delegate. sig_hash and authority are computed through go-ethereum. r, s and sig_hash are unprefixed hex; delegate and authority use EIP-55 addresses.",
+  "chain_id": "11155111",
+  "delegate": "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3",
+  "nonce": "1",
+  "y_parity": 0,
+  "r": "f2eaa40112e5fd6509b9364e205b17406ddd3cb0137d204d72af7d3300a8c1ce",
+  "s": "22f693087ec13396f580bcd6db6f918226273955276504e42e520c572fc2a00c",
+  "sig_hash": "3ab0040e90fcedd8e80c5fcd963646160a2bc9f08521f21a8ba76026a1837a4c",
+  "authority": "0xDe81c6702dDC96b4fD8ff71E63f212AB52df2eBb"
+}

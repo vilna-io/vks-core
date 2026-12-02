@@ -1,0 +1,448 @@
+version: "2"
+
+run:
+  timeout: 5m
+  build-tags:
+    - wireinject
+    - integration
+
+formatters:
+  enable:
+    - gci
+    - golines
+    - gofmt
+
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule
+    golines:
+      max-len: 120 # like lll linter
+      reformat-tags: false # used tagalign linter
+    gofmt:
+      rewrite-rules:
+        - pattern: "interface{}"
+          replacement: "any"
+        - pattern: "a[b:len(a)]"
+          replacement: "a[b:]"
+
+linters:
+  default: all
+  disable:
+    - exhaustruct # deprecated since v2.13.0; same settings/exclusions migrated to exhaustruct_v5
+    - gomodguard # deprecated since v2.12.0, replaced by gomodguard_v2 (enabled via default: all)
+    - nolintlint # https://github.com/golangci/golangci-lint/issues/3228
+
+    # TODO
+    - wsl
+    - wsl_v5
+    - recvcheck # the "disable-builtin" parameter does not work.
+
+    # soon
+    - ireturn
+    - contextcheck
+  settings:
+    gomoddirectives:
+      replace-local: true
+    varnamelen:
+      ignore-names:
+        # ── Production vocabulary ──────────────────────────────────────────
+        - ch # channel
+        - err # error
+        - fn # function
+        - i # index
+        - j # index
+        - id # identifier
+        - mu # mutex
+        - tx # transaction
+        - t # types
+        - p # problems
+        - to
+        - v # view.*
+        # Conventional short names in tests.
+        - tc # table-driven case
+        - li # line item
+        - h # http handler
+        - tr # trm transaction (the library's own vocabulary)
+        - a # paired test entities: twins and per-tenant twins
+        - b
+        - a1
+        - a2
+        - b1
+        - b2
+      ignore-decls:
+        # ── Production declarations ────────────────────────────────────────
+        - T any
+        - V *validator.Validate
+        - f *gofakeit.Faker
+        - ok bool
+        - s string
+        - r *http.Request
+        - w http.ResponseWriter
+        - fs embed.FS
+        - u *url.URL
+        - u url.URL
+        - f *os.File
+        - r rune
+        # Conventional test types.
+        - t testing.T
+        - m *testing.M
+        - f *fabrix.Fabrix
+        - b []byte
+        - js nats.JetStreamContext
+        - db *postgres.Database
+        - v view.*
+    depguard:
+      rules:
+        main:
+          list-mode: lax
+          allow:
+            # The one semantic-convention version hand-written code may import:
+            # the version the SDK's own resource carries. Raise both together.
+            - go.opentelemetry.io/otel/semconv/v1.43.0
+          deny:
+            - pkg: go.opentelemetry.io/otel/semconv
+              desc: use one semconv version; resource.Merge rejects conflicting schema versions
+            - pkg: github.com/goccy/go-json
+            - pkg: github.com/pkg/errors
+            - pkg: github.com/jackc/pgtype
+            - pkg: github.com/jackc/pgconn
+            - pkg: github.com/jackc/pgproto3
+
+    cyclop:
+      max-complexity: 30
+      package-average: 10.0
+
+    errcheck:
+      # Report about not checking of errors in type assertions: `a := b.(MyStruct)`.
+      # Such cases aren't reported by default.
+      # Default: false
+      check-type-assertions: true
+      # report about assignment of errors to blank identifier: `num, _ := strconv.Atoi(numStr)`.
+      # Such cases aren't reported by default.
+      # Default: false
+      check-blank: false
+      # To disable the errcheck built-in exclude list.
+      # See `-excludeonly` option in https://github.com/kisielk/errcheck#excluding-functions for details.
+      # Default: false
+      disable-default-exclusions: false
+      # List of functions to exclude from checking, where each entry is a single function to exclude.
+      # See https://github.com/kisielk/errcheck#excluding-functions for details.
+      exclude-functions:
+        - (io.ReadCloser).Close
+        - (*os.File).Close
+        - (github.com/jackc/pgx/v5.Tx).Rollback(context.Context)
+
+    exhaustive:
+      # Program elements to check for exhaustiveness.
+      # Default: [ switch ]
+      check:
+        - switch
+        - mapliteral
+      ignore-types: "ParamKey$"
+
+    exhaustruct_v5:
+      # List of regular expressions to exclude struct packages and names from check.
+      # Default: []
+      ignore-patterns:
+        # std libs
+        - "^net/http.Client$"
+        - "^net/http.Cookie$"
+        - "^net/http.Request$"
+        - "^net/http.Response$"
+        - "^net/http.Server$"
+        - "^net/http.Transport$"
+        - "^net/url.URL$"
+        - "^os/exec.Cmd$"
+        - "^reflect.StructField$"
+        # pkg
+        # These nullable types have meaningful zero values.
+        - "^github.com/gokern/null.Null$"
+        - "^github.com/google/uuid.NullUUID$"
+        - "^github.com/prometheus/client_golang/prometheus.CounterOpts$"
+        - "^github.com/prometheus/client_golang/prometheus.GaugeOpts$"
+        - "^github.com/prometheus/client_golang/prometheus.HistogramOpts$"
+        - "^github.com/prometheus/client_golang/prometheus.SummaryOpts$"
+        - "^github.com/jackc/pgx/v5/pgtype.Timestamptz$"
+        # Third-party option structs; owned types require explicit fields.
+        - "^github.com/nats-io/nats.go/jetstream.StreamConfig$"
+        - "^github.com/nats-io/nats.go/jetstream.ConsumerConfig$"
+        - "^github.com/nats-io/nats.go/micro.Config$"
+        - "^github.com/jackc/pgx/v5.TxOptions$"
+        - "^github.com/getsentry/sentry-go.ClientOptions$"
+
+    forbidigo:
+      # Default: [ '^(fmt\.Print(|f|ln)|print|println)$' ]
+      # `forbid` replaces the default list rather than adding to it, so the
+      # default pattern is repeated here — omitting it would silently unban
+      # fmt.Print. Godoc examples stay exempt via exclude-godoc-examples,
+      # which defaults to true.
+      forbid:
+        - pattern: '^(fmt\.Print(|f|ln)|print|println)$'
+        # Keep filesystem side effects explicit; justify necessary writes locally.
+        - pattern: '^os\.(Create|CreateTemp|WriteFile|Mkdir|MkdirAll|MkdirTemp|OpenFile|Rename|Remove|RemoveAll|Truncate|Symlink|Link)$'
+          msg: filesystem writes require an explicit, justified nolint at the call site
+        # Library logging must not terminate the caller's process.
+        - pattern: '^log\.(Fatal|Panic)$'
+          msg: return an error instead of terminating the process from a log call
+
+    funlen:
+      # Checks the number of lines in a function.
+      # If lower than 0, disable the check.
+      # Default: 60
+      lines: 100
+      # Checks the number of statements in a function.
+      # If lower than 0, disable the check.
+      # Default: 40
+      statements: 50
+      # Ignore comments when counting lines.
+      # Default false
+      ignore-comments: true
+
+    gocognit:
+      # Minimal code complexity to report.
+      # Default: 30 (but we recommend 10-20)
+      min-complexity: 20
+
+    godoclint:
+      # Form first — the `basic` set is `pkg-doc`, `single-pkg-doc`,
+      # `start-with-name` and `deprecated`. Not one of them asks for a comment
+      # that is not already there: they check what is written. `require-doc`, which
+      # demands one per exported symbol, stays absent — measured on this template it
+      # asks for 480, and 48 of those sit in one package whose own doc already
+      # states the family contract each of them would restate.
+      default: basic
+      # Require documentation for importable packages.
+      enable:
+        - require-pkg-doc
+
+    godot:
+      # ENUM blocks are generator input, not prose. Handle both single-line
+      # and block-comment forms without excluding the rest of a source file.
+      exclude:
+        - "ENUM\\("
+        - "^\\)$"
+
+    mnd:
+      # List of function patterns to exclude from analysis.
+      # Values always ignored: `time.Date`,
+      # `strconv.FormatInt`, `strconv.FormatUint`, `strconv.FormatFloat`,
+      # `strconv.ParseInt`, `strconv.ParseUint`, `strconv.ParseFloat`.
+      # Default: []
+      ignored-files:
+        - 'metrics\.go$'
+      ignored-functions:
+        - flag.Arg
+        - flag.Duration.*
+        - flag.Float.*
+        - flag.Int.*
+        - flag.Uint.*
+        - os.Chmod
+        - os.Mkdir.*
+        - os.OpenFile
+        - os.WriteFile
+        - prometheus.ExponentialBuckets.*
+        - prometheus.LinearBuckets
+
+    govet:
+      # Enable all analyzers.
+      # Default: false
+      enable-all: true
+      # Disable analyzers by name.
+      # Run `go tool vet help` to see all analyzers.
+      # Default: []
+      disable:
+        - fieldalignment # too strict
+      # Settings per analyzer.
+      settings:
+        shadow:
+          # Whether to be strict about shadowing; can be noisy.
+          # Default: false
+          strict: true
+
+    tagliatelle:
+      # Check the struct tag name case.
+      case:
+        # Use the struct field name to check the name of the struct tag.
+        # Default: false
+        use-field-name: false
+        # `camel` is used for `json` and `yaml`, and `header` is used for `header` (can be overridden)
+        # Default: {}
+        rules:
+          # Any struct tag type can be used.
+          # Support string case: `camel`, `pascal`, `kebab`, `snake`, `upperSnake`, `goCamel`, `goPascal`, `goKebab`, `goSnake`, `upper`, `lower`, `header`
+          json: snake
+          yaml: camel
+          xml: camel
+          bson: camel
+          avro: snake
+          mapstructure: snake
+          env: upperSnake
+          envconfig: upperSnake
+
+    testifylint:
+      enable-all: true
+
+    usetesting:
+      # Require test lifetime contexts instead of background contexts.
+      context-background: true
+      context-todo: true
+
+    wrapcheck:
+      # Preserve default wrapping signatures when adding versioned helpers.
+      extra-ignore-sigs:
+        - werr/v2.Wrap
+        - werr/v2.Wrapf
+        - werr/v2.Wrap2
+        - werr/v2.Wrap3
+      ignore-package-globs:
+        - google.golang.org/grpc/*
+
+    tagalign:
+      order:
+        - json
+        - gencodec
+
+    revive:
+      max-open-files: 2048
+      severity: error
+      enable-all-rules: true
+      directives:
+        - name: specify-disable-reason
+          severity: error
+      confidence: 0.1
+      rules:
+        - name: exported
+          # godoclint owns this ground: its `require-doc` rule is the same check
+          # and can be scoped to one tree, which revive's cannot — this one
+          # demands a doc comment on every exported symbol in the service.
+          disabled: true
+        - name: line-length-limit
+          disabled: true
+        - name: add-constant
+          disabled: true
+        - name: package-comments
+          # Same split: godoclint's `pkg-doc` checks the form of a package
+          # comment that exists, and its `require-pkg-doc` can demand one where
+          # a package owes it. revive's rule demands one from every package.
+          disabled: true
+        - name: argument-limit
+          disabled: true
+        - name: max-public-structs
+          arguments: [30]
+        - name: package-naming
+          disabled: true
+        - name: var-naming
+          arguments:
+            - ["ID"]
+            - ["VM"]
+            - - skip-package-name-checks: true
+        - name: cognitive-complexity
+          arguments: [10]
+        - name: comment-spacings
+          arguments: ["nolint:"]
+
+    nolintlint:
+      require-specific: true
+
+    importas:
+      no-unaliased: true
+      alias:
+        - pkg: github.com/avito-tech/go-transaction-manager/drivers/pgxv5/v2
+          alias: trmpgx
+        - pkg: github.com/avito-tech/go-transaction-manager/trm/v2/context
+          alias: trmcontext
+
+  exclusions:
+    paths:
+      - docs
+      - _with_prometheus\.go
+    rules:
+      # Internal implementation packages need not provide public package docs.
+      - path: '^(internal|cmd|configs)/'
+        linters: [godoclint]
+        text: 'should have a godoc'
+      - linters:
+          - gosec
+        text: "G115"
+      - linters:
+          - gosec
+        text: "G101"
+      - source: "//"
+        linters: [lll]
+      - path: "cmd"
+        linters: [funlen]
+      # Composition functions may be long while retaining a flat control flow.
+      - path: "internal/entrypoints"
+        linters: [revive]
+        text: "^(function-length|cognitive-complexity|cyclomatic)"
+      - path: "internal/entrypoints"
+        linters: [funlen, cyclop]
+      - path: "pkg"
+        linters: [wrapcheck]
+      - path: "_test\\.go"
+        linters:
+          - revive
+        text: "^(function-length|cognitive-complexity|cyclomatic)"
+      # Example functions demonstrate output via fmt.Println/Printf — the
+      # testable-example idiom (go.dev/blog/examples); the print call's error
+      # return is meaningless there by design.
+      - path: "_test\\.go"
+        linters:
+          - revive
+        text: "^unhandled-error: Unhandled error in call to function fmt\\.Print"
+      - path: "_test\\.go"
+        linters:
+          - govet
+        text: "^(shadow)"
+      - path: "_test\\.go"
+        linters:
+          - dupl
+          - err113
+          - exhaustruct_v5
+          # Tests may write fixtures inside t.TempDir.
+          - forbidigo
+          - funlen
+          - goconst
+          - gosec
+          - lll
+          - wrapcheck
+          - gocognit
+          - maintidx
+      # Shared test fixtures live in non-_test.go files (exported for cross-package
+      # reuse). Repeated literals there are test data, not magic constants.
+      - path: "_fixtures(_[a-z]+)?\\.go"
+        linters:
+          - goconst
+      - linters: [revive]
+        text: "^(modifies-parameter: parameter 'ctx')"
+      - path: "internal/infrastructure/postgres"
+        linters: [revive]
+        text: "^(modifies-parameter: parameter 'builder')"
+      - path: "wire.go"
+        linters: [revive]
+        text: "^(import-alias-naming: import name)"
+      # Wire injector parameters are consumed by generated code.
+      - path: "wire.go"
+        linters: [revive]
+        text: "^(unused-parameter)"
+      - source: "ProviderSet"
+        linters: ["gochecknoglobals"]
+      - source: "paging.Rules"
+        linters: ["gochecknoglobals"]
+      - path: "internal/infrastructure/postgres"
+        text: "^columns"
+        linters: ["gochecknoglobals"]
+      - path: "internal/infrastructure/postgres/(encode|decode)"
+        linters: ["gochecknoglobals"]
+      - path: "internal/testutil/factories/fake_*"
+        linters: [mnd, govet, gochecknoglobals]
+      - path: "internal/errorz"
+        linters: [errname, gochecknoglobals]
+issues:
+  # Maximum count of issues with the same text.
+  # Set to 0 to disable.
+  # Default: 3
+  max-same-issues: 50

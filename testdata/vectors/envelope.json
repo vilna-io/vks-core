@@ -1,0 +1,40 @@
+{
+  "header": {
+    "account_id": "019d0000-0000-7000-8000-0000000000a1",
+    "account_manifest_hash": "sha256:c9c5d33252e62df6e7447db307e1549c81fda6e5ff44ed392a455b3e994d84c1",
+    "attempt_id": "019d0000-0000-7000-8000-0000000000d2",
+    "created_at_unix_ms": 1735689600000,
+    "expires_at_unix_ms": 1735689660000,
+    "key_epoch": 1,
+    "message_id": "019d0000-0000-7000-8000-0000000000d1",
+    "protocol_version": 1,
+    "recipient_signer_id": "019d0000-0000-7000-8000-000000000003",
+    "round": 1,
+    "sender_signer_id": "019d0000-0000-7000-8000-000000000001",
+    "sequence": 1,
+    "suite": "cb-mpc/ecdsa-mp-ac/v1",
+    "version": 1
+  },
+  "header_canonical_hex": "0e08000000000000000108000000000000000110019d00000000700080000000000000d110019d00000000700080000000000000a1477368613235363a6339633564333332353265363264663665373434376462333037653135343963383166646136653566663434656433393261343535623365393934643834633108000000000000000110019d00000000700080000000000000d21563622d6d70632f65636473612d6d702d61632f763110019d000000007000800000000000000110019d000000007000800000000000000308000000000000000108000000000000000108000001941f297c0008000001941f2a6660",
+  "note": "The canonical header is deterministic. sample_envelope uses randomized HPKE encapsulation, so its ciphertext and sender signature are not reproducible constants. The recorded sample is verified by opening it with the fixture keys and comparing the plaintext; see envelope/envelope.go for the randomness contract.",
+  "plaintext_hex": "73686172655f325f6f665f333a726f756e645f313a65636473615f6d705f61635f646b675f6d657373616765",
+  "recipient_encryption": {
+    "fingerprint": "sha256:3d74359e38a88a425a57d8716fe3c08deaff0b683257175efc07e68d352b462f",
+    "public_key_hex": "5dfedd3b6bd47f6fa28ee15d969d5bb0ea53774d488bdaf9df1c6e0124b3ef22",
+    "seed_hex": "0303030303030303030303030303030303030303030303030303030303030303"
+  },
+  "sample_envelope": {
+    "ciphertext_hex": "96efc1bc1aa11a56d15b12a4cb4de85c473a67817d225ea720bc1256eaecd6c0b09759330e8ee9ed73431d372797702f441a8c362fafba4a6276267c",
+    "ciphertext_len": 60,
+    "encapsulation_hex": "8bbab48f3affbac0717133e1e6779aedc43b7f700307fa0df61504c2fefdfb70",
+    "encapsulation_len": 32,
+    "note": "One real Seal() output over the header, keys and plaintext above -- not reproducible, see the top-level note.",
+    "sender_signature_hex": "ccf9797df917077c95cb130d3250a85c7ca42706967bc8c4d65d27028f233a180c4d746ddc0751dd85c2e454b69e805f6aa1c62235c4a59463efada178219e07",
+    "sender_signature_len": 64
+  },
+  "sender_identity": {
+    "fingerprint": "sha256:6a3803d5f059902a1c6dafbc9ba4729212f7caac08634cc3ae76b27529f03827",
+    "public_key_hex": "8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394",
+    "seed_hex": "0202020202020202020202020202020202020202020202020202020202020202"
+  }
+}

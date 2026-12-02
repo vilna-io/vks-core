@@ -1,0 +1,30 @@
+{
+  "note": "Public key -> Bitcoin address vectors for chain/bitcoin.DeriveAddress and ScriptPubKeyOf. The single key is the generator point G (private key 1), the same 65-byte uncompressed SEC1 public key as chain/evm's evm_address.json case 1. Every address and script_pub_key_hex was produced by the vks-lab reference implementation cryptostd/bitcoin_address.FromPublicKey -- a code path outside this repository, with its own validation layer -- and the P2WPKH mainnet value additionally equals the canonical BIP-173 vector for G, bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4, which anchors the rest: both networks share one hash160 payload, and each P2SH value is hash160 of the P2WPKH scriptPubKey, so its payload is bcfeb728... rather than the key hash 751e76e8... itself. script_pub_key_hex is recorded for the two input kinds this module supports (P2WPKH and P2SH-P2WPKH); the test also derives each script back to its address and each address back to its script.",
+  "public_key_hex": "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+  "cases": [
+    {
+      "name": "P2WPKH, mainnet",
+      "format": "p2wpkh",
+      "address": "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+      "script_pub_key_hex": "0014751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    {
+      "name": "P2SH-P2WPKH, mainnet",
+      "format": "p2sh",
+      "address": "3JvL6Ymt8MVWiCNHC7oWU6nLeHNJKLZGLN",
+      "script_pub_key_hex": "a914bcfeb728b584253d5f3f70bcb780e9ef218a68f487"
+    },
+    {
+      "name": "P2WPKH, testnet (testnet3, testnet4 and signet share the encoding)",
+      "format": "p2wpkh-testnet",
+      "address": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+      "script_pub_key_hex": "0014751e76e8199196d454941c45d1b3a323f1433bd6"
+    },
+    {
+      "name": "P2SH-P2WPKH, testnet",
+      "format": "p2sh-testnet",
+      "address": "2NAUYAHhujozruyzpsFRP63mbrdaU5wnEpN",
+      "script_pub_key_hex": "a914bcfeb728b584253d5f3f70bcb780e9ef218a68f487"
+    }
+  ]
+}
