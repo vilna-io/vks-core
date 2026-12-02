@@ -14,7 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       modules: ${{ steps.paths.outputs.modules }}
-      sdk: ${{ steps.paths.outputs.sdk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,22 +65,9 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
       - run: mise run verify && mise run lint:pins && mise run ci:verify
-  sdk:
-    needs: select
-    if: needs.select.outputs.sdk == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-        with:
-          working_directory: ts
-      - working-directory: ts
-        run: mise run install && mise run check
   required:
     if: always()
-    needs: [select, docs, go, generated, sdk]
+    needs: [select, docs, go, generated]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -93,6 +79,4 @@ jobs:
           MODULES: ${{ needs.select.outputs.modules }}
           GO: ${{ needs.go.result }}
           GENERATED: ${{ needs.generated.result }}
-          SDK_SELECTED: ${{ needs.select.outputs.sdk }}
-          SDK: ${{ needs.sdk.result }}
         run: python3 scripts/ci.py gate

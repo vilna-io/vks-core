@@ -54,16 +54,6 @@ run = "./mise-tasks/lint-pins"
 description = "Format Go sources"
 run = "gofmt -w ."
 
-[tasks."ts:install"]
-description = "Install the SDK toolchain and dependencies"
-dir = "ts"
-run = "mise install && mise run install"
-
-[tasks."ts:check"]
-description = "Check the independently packaged TypeScript SDK"
-dir = "ts"
-run = "mise run check"
-
 [tasks."check:docs"]
 description = "Check README structure and local links"
 run = "python3 scripts/check-docs.py"
@@ -73,8 +63,8 @@ description = "Check CI selection and required-job failure behavior"
 run = "python3 scripts/test-ci.py"
 
 [tasks.check]
-description = "Check generated artifacts, Go modules, and the SDK"
-depends = ["verify", "lint", "test", "test:modules", "lint:pins", "ts:check", "check:docs", "ci:verify"]
+description = "Check generated artifacts, Go modules, documentation, and CI"
+depends = ["verify", "lint", "test", "test:modules", "lint:pins", "check:docs", "ci:verify"]
 
 [tasks."release:qualify"]
 description = "Qualify one Go module: mise run release:qualify -- MODULE vVERSION"

@@ -39,7 +39,6 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs = dict(line.split('=', 1) for line in result.stdout.splitlines())
             self.assertEqual(json.loads(outputs['modules']), ['chain/evm', 'chain/tron'])
-            self.assertEqual(outputs['sdk'], 'false')
 
     def test_docs_pr_ignores_changes_only_on_advanced_base(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -71,14 +70,13 @@ class SelectionTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs = dict(line.split('=', 1) for line in result.stdout.splitlines())
             self.assertEqual(json.loads(outputs['modules']), [])
-            self.assertEqual(outputs['sdk'], 'false')
 
 
 class GateTests(unittest.TestCase):
     def test_required_jobs_cannot_fail_cancel_or_skip(self):
         success = dict(os.environ, SELECT='success', DOCS='success', MODULES='["."]',
-                       GO='success', GENERATED='success', SDK_SELECTED='true', SDK='success')
-        for job in ('SELECT', 'DOCS', 'GO', 'GENERATED', 'SDK'):
+                       GO='success', GENERATED='success')
+        for job in ('SELECT', 'DOCS', 'GO', 'GENERATED'):
             for result in ('failure', 'cancelled', 'skipped', ''):
                 with self.subTest(job=job, result=result):
                     completed = subprocess.run(['python3', str(SCRIPT), 'gate'],

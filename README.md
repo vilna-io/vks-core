@@ -12,13 +12,8 @@ Install the tools pinned in `mise.toml`, then run from the repository root:
 
 ```sh
 mise install
-mise run ts:install
 mise run check
 ```
-
-Once the source repositories are public, building from source must not require
-private registry tokens or private module access. The TypeScript package is
-prepared as `@vilna/vks-actions`; it has not been published under that name.
 
 Go qualification must exercise the in-tree root and nested modules together.
 A separate `GOWORK=off` check verifies fresh remote dependency resolution; that
@@ -64,7 +59,6 @@ its dependency versions; `go.work` is only for local development.
 - [EVM](chain/evm/README.md), [Tron](chain/tron/README.md) and
   [Bitcoin](chain/bitcoin/README.md): independent Go family modules.
 - [chaintest](chaintest/README.md): family conformance tests in a separate module.
-- [TypeScript SDK](ts/README.md): action models, preparation and pure display.
 
 `chain/solana` is an unsupported seam fixture, not a working signing family.
 Relay wire definitions belong to [vks-proto](https://github.com/vilna-io/vks-proto),
