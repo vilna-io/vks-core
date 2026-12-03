@@ -45,6 +45,13 @@ Release dependency changes in order: the root module, then `chaintest`, then
 the affected chain modules. Each module's `go.mod` is the source of truth for
 its dependency versions; `go.work` is only for local development.
 
+Repository migration does not reset Go module versions. Before choosing a tag,
+check the corresponding module's historical tags in `vks-core-private-archive`
+as well as this repository. Never reuse a historical version with different
+source; existing module caches and checksums retain the original identity.
+`chain/evm/v0.1.0` was mistakenly reused after migration and is retracted.
+Continue above the historical EVM module's `v0.10.0` release.
+
 ## Packages
 
 - [canonical](canonical/README.md): positional encoding and domain-separated hashes.

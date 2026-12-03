@@ -2,6 +2,9 @@ module github.com/vilna-io/vks-core/chain/evm
 
 go 1.27.2
 
+// Reused during the public-repository migration with different source content.
+retract v0.1.0
+
 require (
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
 	github.com/ethereum/go-ethereum v1.17.11
