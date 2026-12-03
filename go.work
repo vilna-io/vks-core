@@ -2,8 +2,8 @@ go 1.27.2
 
 use (
 	.
-	./chaintest
 	./chain/bitcoin
 	./chain/evm
 	./chain/tron
+	./chaintest
 )

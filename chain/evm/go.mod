@@ -4,7 +4,7 @@ go 1.27.2
 
 require (
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1
-	github.com/ethereum/go-ethereum v1.17.10
+	github.com/ethereum/go-ethereum v1.17.11
 	github.com/google/uuid v1.6.0
 	github.com/holiman/uint256 v1.3.2
 	github.com/stretchr/testify v1.12.1
@@ -16,6 +16,7 @@ require (
 )
 
 require (
+	github.com/0xPolygonHermez/zisk/ziskasm/lang/go v0.0.0-20261103142117-f557332704da // indirect
 	github.com/ProjectZKM/Ziren/crates/go-runtime/zkvm_runtime v0.0.0-20261023034211-62acdd5cfaff // indirect
 	github.com/bits-and-blooms/bitset v1.30.0 // indirect
 	github.com/btcsuite/btcd/btcec/v2 v2.5.1 // indirect
