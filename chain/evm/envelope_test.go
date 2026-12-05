@@ -141,7 +141,7 @@ func wellFormedEnvelopeParts(t *testing.T) (chain.Account, string, evm.Ingredien
 
 	action := signEnvelopeAction(t, toPriv, appendixAChainID, toAddr, sponsorAddr, 0,
 		erc20RecipientAddress, big.NewInt(1000000000000000))
-	tuple := signAuthorizationTuple(t, toPriv, appendixAChainID, sepoliaDelegateAddress, 1)
+	tuple := signAuthorizationTuple(t, toPriv, appendixAChainID, dfnsDelegateAddress, 1)
 
 	return sponsorAcc, toAddr, evm.Ingredient{Action: &action, Authorization: &tuple}
 }
@@ -433,7 +433,7 @@ func TestEnvelopeRefusesATupleOfAnotherChain(t *testing.T) {
 	sponsorAcc, toAddr, ingredient := wellFormedEnvelopeParts(t)
 
 	toPriv := envelopeSponsoredPrivateKey(t)
-	wrongChainTuple := signAuthorizationTuple(t, toPriv, 1, sepoliaDelegateAddress, 1) // mainnet, not Sepolia
+	wrongChainTuple := signAuthorizationTuple(t, toPriv, 1, dfnsDelegateAddress, 1) // mainnet, not Sepolia
 	ingredient.Authorization = &wrongChainTuple
 
 	intent := envelopeIntentFrom(evm.ActionSponsorEnvelope, toAddr, ingredient)
@@ -480,7 +480,7 @@ func TestEnvelopeRefusesATupleWhoseAuthorityIsNotTo(t *testing.T) {
 	require.NoError(t, err,
 		"deriving the stranger's key from scalar 3: %v", err)
 
-	strangerTuple := signAuthorizationTuple(t, strangerPriv, appendixAChainID, sepoliaDelegateAddress, 1)
+	strangerTuple := signAuthorizationTuple(t, strangerPriv, appendixAChainID, dfnsDelegateAddress, 1)
 	ingredient.Authorization = &strangerTuple
 
 	intent := envelopeIntentFrom(evm.ActionSponsorEnvelope, toAddr, ingredient)
@@ -506,7 +506,7 @@ func TestSponsorDelegationRequiresTheZeroDelegate(t *testing.T) {
 	toAddr, err := evm.DeriveAddress(envelopeSponsoredAccount(t))
 	require.NoError(t, err)
 
-	nonZeroDelegateTuple := signAuthorizationTuple(t, toPriv, appendixAChainID, sepoliaDelegateAddress, 2)
+	nonZeroDelegateTuple := signAuthorizationTuple(t, toPriv, appendixAChainID, dfnsDelegateAddress, 2)
 
 	intent := envelopeIntentFrom(evm.ActionSponsorDelegation, toAddr,
 		evm.Ingredient{Action: nil, Authorization: &nonZeroDelegateTuple})

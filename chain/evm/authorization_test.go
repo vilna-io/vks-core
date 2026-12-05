@@ -98,21 +98,45 @@ func TestAuthorityDiffersForTheWrongYParity(t *testing.T) {
 
 // Keep the allowlist expectation independent of the signing-hash fixture.
 // Hashing ignores address casing; allowlist comparison requires canonical EIP-55.
-const sepoliaDelegateAddress = "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3"
+const dfnsDelegateAddress = "0xa34E1E389097409aA65Ff374Af50B402E4A8F5C3"
 
-// Unknown chains must return false, not an apparently usable zero-value entry.
-func TestDelegateForKnowsSepoliaOnly(t *testing.T) {
+// Every supported chain resolves to the same Dfns delegate. Unknown chains must
+// return false, not an apparently usable zero-value entry.
+func TestDelegateFor(t *testing.T) {
 	t.Parallel()
 
-	entry, ok := evm.DelegateFor(appendixAChainID)
-	require.True(t, ok,
-		"DelegateFor must know Sepolia")
-	require.Equal(t, sepoliaDelegateAddress, entry.Address)
-	require.Equal(t, "0x10ee8db8a0021e326896fcf9b44ce61becefe5f52e3dfd0bb294aee9b73bc000", entry.NonceSlot)
+	want := evm.DelegateEntry{
+		Address:   dfnsDelegateAddress,
+		NonceSlot: "0x10ee8db8a0021e326896fcf9b44ce61becefe5f52e3dfd0bb294aee9b73bc000",
+	}
 
-	_, ok = evm.DelegateFor(1) // mainnet: not in the table yet
-	require.False(t, ok,
-		"DelegateFor must not silently admit a chain id the table does not list")
+	tests := []struct {
+		name    string
+		chainID uint64
+		ok      bool
+	}{
+		{name: "ethereum mainnet", chainID: 1, ok: true},
+		{name: "bnb smart chain", chainID: 56, ok: true},
+		{name: "bnb smart chain testnet", chainID: 97, ok: true},
+		{name: "ethereum hoodi", chainID: 560048, ok: true},
+		{name: "ethereum sepolia", chainID: 11155111, ok: true},
+		{name: "unsupported polygon", chainID: 137, ok: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got, ok := evm.DelegateFor(tc.chainID)
+			require.Equal(t, tc.ok, ok)
+
+			if tc.ok {
+				require.Equal(t, want, got)
+			} else {
+				require.Zero(t, got)
+			}
+		})
+	}
 }
 
 // evmAuthorizationVectorFile mirrors testdata/vectors/authorization.json's

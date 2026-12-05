@@ -31,7 +31,7 @@ func envelopeCarrying(t *testing.T, userOps []byte) (chain.Account, chain.Intent
 	toAddr, err := evm.DeriveAddress(envelopeSponsoredAccount(t))
 	require.NoError(t, err)
 	action := signEnvelopeUserOps(t, toPriv, appendixAChainID, toAddr, sponsorAddr, 0, userOps)
-	tuple := signAuthorizationTuple(t, toPriv, appendixAChainID, sepoliaDelegateAddress, 1)
+	tuple := signAuthorizationTuple(t, toPriv, appendixAChainID, dfnsDelegateAddress, 1)
 	intent := envelopeIntentFrom(
 		evm.ActionSponsorEnvelope,
 		toAddr,
