@@ -271,20 +271,54 @@ func TestPrepareSponsoredRefusesChainWithoutDelegate(t *testing.T) {
 	t.Parallel()
 
 	tx := sponsoredTransferIntent()
-	tx.ChainID = 1
+	tx.ChainID = 137 // Polygon: no delegate in the table
 	tx.Payment.Sponsored.Authorization = nil
 
 	payload, err := evm.EncodeIntent(tx)
 	require.NoError(t, err)
 
 	_, err = evm.Prepare(demoAccount(t), chain.Intent{
-		ChainGID: "eip155:1",
+		ChainGID: "eip155:137",
 		Kind:     evm.ActionTransfer.Kind(),
 		Payload:  payload,
 	})
 	require.Error(t, err,
 		"Prepare accepted a sponsored payment on a chain with no configured delegate")
 	require.ErrorIs(t, err, chain.ErrIntentInvalid)
+}
+
+// Mainnet installation binds both digests to chain 1, not to the Sepolia fixture.
+func TestPrepareSponsoredInstallationOnMainnet(t *testing.T) {
+	t.Parallel()
+
+	tx := sponsoredTransferIntent()
+	tx.ChainID = 1
+
+	payload, err := evm.EncodeIntent(tx)
+	require.NoError(t, err)
+
+	acc := demoAccount(t)
+	plan, err := evm.Prepare(acc, chain.Intent{
+		ChainGID: "eip155:1",
+		Kind:     evm.ActionTransfer.Kind(),
+		Payload:  payload,
+	})
+	require.NoError(t, err)
+	require.Len(t, plan.Requests, 2)
+
+	wantAuthDigest := evm.AuthorizationTuple{
+		ChainID: 1, Delegate: tx.Payment.Sponsored.Authorization.Delegate,
+		Nonce: tx.Payment.Sponsored.Authorization.AccountNonce,
+	}.SigHash()
+	require.Equal(t, wantAuthDigest[:], plan.Requests[0].Message)
+
+	accountAddr, err := evm.DeriveAddress(acc)
+	require.NoError(t, err)
+
+	userOps := evm.PackUserOp(tx.To, big.NewInt(1000000000000000), nil)
+	wantActionDigest := evm.HandleOpsDigest(1, accountAddr, userOps,
+		tx.Payment.Sponsored.DelegateNonce, tx.Payment.Sponsored.Sponsor)
+	require.Equal(t, wantActionDigest[:], plan.Requests[1].Message)
 }
 
 // A sponsored account cannot also be its own sponsor.
