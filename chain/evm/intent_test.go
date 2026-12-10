@@ -120,7 +120,7 @@ func TestDecodeIntentRejectsNumericZeroAction(t *testing.T) {
 
 	_, err := evm.DecodeIntent(payload)
 	require.Error(t, err,
-		"DecodeIntent accepted a payload of the former (pre-wave-1) wire shape")
+		"DecodeIntent accepted a payload of the former wire shape")
 	require.ErrorIs(t, err, chain.ErrIntentInvalid)
 }
 
