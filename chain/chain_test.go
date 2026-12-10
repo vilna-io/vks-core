@@ -67,7 +67,7 @@ func (fakeBitcoin) DeriveAddress(acc chain.Account) (string, error) {
 }
 
 // NewIntent is a stub here: the type-assert-and-refuse contract belongs to
-// the real families (tasks A7-A9). The seam test only needs the method to
+// the real chain families. The seam test only needs the method to
 // exist and to name its intent honestly.
 func (fakeBitcoin) NewIntent(chainGID string, p chain.Params) (chain.Intent, error) {
 	return chain.Intent{ChainGID: chainGID, Kind: p.Kind()}, nil
