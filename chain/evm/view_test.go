@@ -36,7 +36,7 @@ func vectorUint64(value string) uint64 {
 const viewChainGID = "eip155:11155111"
 
 // viewTxVector is the subset of evm.TxIntent testdata/vectors/view.json
-// records for its one wave-1 case (erc20_transfer, self payment), in the
+// records for its one case (erc20_transfer, self payment), in the
 // vector's own field names.
 type viewTxVector struct {
 	ChainID              string `json:"chain_id"`

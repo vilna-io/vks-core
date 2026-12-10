@@ -82,7 +82,7 @@ func wireIntent(payload []byte) chain.Intent {
 // compare two independent roads to the same number, which is the check
 // that keeps VKS signatures accepted by real nodes. The one shared step is
 // the field translation, dynamicFeeTxFromIntent in chaintest_test.go, which
-// knows every action wave 1 builds a transaction for.
+// knows every action the family builds a transaction for.
 func goEthereumSigningHash(t *testing.T, intent evm.TxIntent) [32]byte {
 	t.Helper()
 

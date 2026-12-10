@@ -301,8 +301,8 @@ func TestNewIntentRefusesTypedNilParams(t *testing.T) {
 	}
 }
 
-// TestNewIntentAdmitsASponsoredPayment closes what
-// TestNewIntentRefusesSponsoredPaymentInWaveOne used to refuse: a sponsored
+// TestNewIntentAdmitsASponsoredPayment pins what an earlier version of the
+// package refused: a sponsored
 // payment answers FormIngredient (chain.Params' own promise, checked before
 // NewIntent ever runs) and now builds a payload cleanly for all three
 // payment-bearing actions -- Prepare's own checks (a chain's delegate, an

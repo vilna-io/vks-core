@@ -19,7 +19,7 @@ import (
 	"github.com/vilna-io/vks-core/protocol"
 )
 
-// The demo vault of the PoC: three signers under "owner AND 1-of(limits,
+// The demo vault: three signers under "owner AND 1-of(limits,
 // manager)". Every id is fixed -- no generated UUID, no time.Now() -- so
 // every fixture in this package is reproducible, and the signer ids are the
 // ones testdata/vectors/accessrule.json already uses, so the two packages'
