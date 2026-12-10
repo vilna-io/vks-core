@@ -31,7 +31,7 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 		"verify: %v", err)
 }
 
-// TestPrivateKeyNeverLeaksItsBytes is Important 4 of the final fix wave: a
+// TestPrivateKeyNeverLeaksItsBytes pins that a
 // named []byte cannot opt out of fmt or encoding/json by declining to
 // implement their interfaces -- it is precisely the absence of a String
 // method that makes %v print the raw bytes, and encoding/json base64-encodes

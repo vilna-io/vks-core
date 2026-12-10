@@ -372,7 +372,7 @@ func goEthereumRawTx(t *testing.T, intent evm.TxIntent, sig65 []byte) []byte {
 }
 
 // dynamicFeeTxFromIntent builds go-ethereum's DynamicFeeTx from a TxIntent's
-// own values -- every action wave 1 builds a transaction for, the same
+// own values -- every action the family builds a transaction for, the same
 // dispatch prepare.go's own actionTransactionFields makes. It is the one
 // translation every independent road in this package shares --
 // prepare_test.go's goEthereumSigningHash hashes what this builds, and this
