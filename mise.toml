@@ -62,9 +62,15 @@ run = "python3 scripts/check-docs.py"
 description = "Check CI selection and required-job failure behavior"
 run = "python3 scripts/test-ci.py"
 
+[tasks."lint:configs"]
+description = "The linter configuration passes golangci-lint's own schema check"
+# `golangci-lint run` accepts a value of the wrong shape in places the schema
+# rejects, so the schema is verified on its own.
+run = "golangci-lint config verify -c .golangci.yaml"
+
 [tasks.check]
 description = "Check generated artifacts, Go modules, documentation, and CI"
-depends = ["verify", "lint", "test", "test:modules", "lint:pins", "check:docs", "ci:verify"]
+depends = ["verify", "lint", "lint:configs", "test", "test:modules", "lint:pins", "check:docs", "ci:verify"]
 
 [tasks."release:qualify"]
 description = "Qualify one Go module: mise run release:qualify -- MODULE vVERSION"

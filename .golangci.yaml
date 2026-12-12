@@ -141,7 +141,8 @@ linters:
       check:
         - switch
         - mapliteral
-      ignore-types: "ParamKey$"
+      ignore-types:
+        - "ParamKey$"
 
     exhaustruct_v5:
       # List of regular expressions to exclude struct packages and names from check.
