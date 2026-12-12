@@ -64,7 +64,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
-      - run: mise run verify && mise run lint:pins && mise run ci:verify
+      - run: mise run verify && mise run lint:pins && mise run lint:configs && mise run ci:verify
   required:
     if: always()
     needs: [select, docs, go, generated]
