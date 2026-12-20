@@ -237,12 +237,12 @@ func TestHelloBodiesRefuseProtocolV1(t *testing.T) {
 
 	signerHello, err := newTestSignerHello(t, priv, testSignerRelease(), testCapabilities())
 	require.NoError(t, err)
-	signerHello.ProtocolVersion = protocol.SignerProtocolV1
+	signerHello.ProtocolVersion = protocol.SignerProtocolV1 //nolint:staticcheck // proves the refused protocol is refused
 	require.ErrorIs(t, signerHello.Verify(pub), artifacts.ErrUnsupported)
 
 	hubHello, err := newTestHubHello(t, priv, pub, testStatus())
 	require.NoError(t, err)
-	hubHello.ProtocolVersion = protocol.SignerProtocolV1
+	hubHello.ProtocolVersion = protocol.SignerProtocolV1 //nolint:staticcheck // proves the refused protocol is refused
 	require.ErrorIs(t, hubHello.Verify(pub), artifacts.ErrUnsupported)
 }
 

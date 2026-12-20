@@ -2,7 +2,11 @@
 // curves, chain families, address formats and intent kinds.
 package protocol
 
-import "github.com/vilna-io/cryptostd/caip"
+import (
+	"slices"
+
+	"github.com/vilna-io/cryptostd/caip"
+)
 
 // SignerProtocolVersion identifies the typed hub-to-signer application
 // protocol carried by enrollment, hello and relay-envelope artifacts.
@@ -11,6 +15,9 @@ import "github.com/vilna-io/cryptostd/caip"
 type SignerProtocolVersion uint64
 
 // SignerProtocolV1 is a signer protocol version this module refuses.
+//
+// Deprecated: protocol 1 is refused. Use SignerProtocolV2 to produce a body
+// and SupportsSignerProtocol to check one.
 const SignerProtocolV1 SignerProtocolVersion = 1
 
 // SignerProtocolV2 is the only supported signer protocol version.
@@ -109,7 +116,9 @@ func Suites() []Suite { return SuiteValues() }
 // translated.
 func AddressFormats() []AddressFormat { return AddressFormatValues() }
 
-// SignerProtocolVersions lists every supported signer protocol version.
+// SignerProtocolVersions lists every supported signer protocol version. It
+// is the one list SupportsSignerProtocol checks against, so a new version is
+// added here only.
 func SignerProtocolVersions() []SignerProtocolVersion {
 	return []SignerProtocolVersion{SignerProtocolV2}
 }
@@ -117,7 +126,7 @@ func SignerProtocolVersions() []SignerProtocolVersion {
 // SupportsSignerProtocol reports whether v is a supported signer protocol
 // version. Every check of a protocol number goes through it.
 func SupportsSignerProtocol(v SignerProtocolVersion) bool {
-	return v == SignerProtocolV2
+	return slices.Contains(SignerProtocolVersions(), v)
 }
 
 // CurveOf reports which curve a suite is built on. Adding a suite without

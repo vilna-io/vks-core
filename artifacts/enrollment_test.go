@@ -48,7 +48,7 @@ func TestEnrollmentChallengeRefusesProtocolV1(t *testing.T) {
 		pub, demoEncryptionPublicKey(), demoCreatedAtUnixMs)
 	require.NoError(t, err)
 
-	bundle.ProtocolVersion = protocol.SignerProtocolV1
+	bundle.ProtocolVersion = protocol.SignerProtocolV1 //nolint:staticcheck // proves the refused protocol is refused
 	require.ErrorIs(t, bundle.Verify(pub), artifacts.ErrUnsupported)
 }
 

@@ -55,7 +55,7 @@ func TestAttemptEnvelopeBindsProtocolManifestEpochAndAttempt(t *testing.T) {
 
 	// Protocol number 1 is refused on decode and on Open.
 	legacy := sealed.Header
-	legacy.ProtocolVersion = protocol.SignerProtocolV1
+	legacy.ProtocolVersion = protocol.SignerProtocolV1 //nolint:staticcheck // proves the refused protocol is refused
 	_, err = envelope.DecodeHeader(legacy.Canonical())
 	require.ErrorIs(t, err, envelope.ErrUnsupportedVersion)
 
