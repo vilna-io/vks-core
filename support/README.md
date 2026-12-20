@@ -30,7 +30,8 @@ may also name a `MinimumPatch` enforced from `MinimumPatchFromUnixMs`.
 signature. It also refuses numbers above 999999 (`MaxReleaseNumber`, which has
 no wire form) in a line or its patches, an issue or release time that is not
 positive, a negative deadline, a minimum patch without a positive enforcement
-time, and an enforcement time without a minimum patch.
+time, an enforcement time without a minimum patch, and a line detail longer
+than 256 bytes (`MaxDetailBytes`) or not valid UTF-8.
 
 `Evaluate(release, now)` applies these rules in order:
 
@@ -41,12 +42,19 @@ time, and an enforcement time without a minimum patch.
 4. A patch below the line's minimum is refused with `patch_required` once that
    minimum is enforced.
 5. Anything else is admitted. The status names the newest release the policy
-   knows (or the evaluated release when it is a newer patch), whether an update is available, and the earliest deadline the
-   release faces: its line's deadline, or the moment a pending mandatory
-   patch is enforced.
+   knows (or the evaluated release when it is a newer patch), whether an
+   update is available, and the earliest deadline the release faces: its
+   line's deadline, or the moment a pending mandatory patch is enforced.
+
+An admitted status carries a reason only while a mandatory patch is pending:
+`patch_required`, with `UpdateRequired` set. A line that only has a deadline
+gives the deadline and the line's detail but no reason. A refusal carries
+`line_unknown`, `line_expired` or `patch_required`. Reasons are an open
+vocabulary: a receiver may meet one this build does not name.
 
 A refusal carries `MinimumRelease`: the oldest release the policy accepts now
-on the refused release's own line or a newer one, never an older line.
+on the refused release's own line or a newer one, never an older line. On a
+policy that passes `Validate` it is never `0.0.0`.
 
 ## Signed bodies
 
@@ -61,15 +69,22 @@ minimum patch from and detail. `DecodePolicy` reverses `Canonical`: it reads
 the version first and returns `ErrUnsupported` for another one, returns
 `ErrInvalid` for malformed bytes, trailing bytes or a policy that fails
 `Validate`, and leaves `IdentitySignature` nil. `Verify` checks the version
-and then the signature; it does not run `Validate` again.
+and then the signature; it does not run `Validate` again. A policy that
+verifies may still not be the one to apply: the caller checks that `HubID` is
+the hub it enrolled with, and does not replace a policy with one whose
+`IssuedAtUnixMs` is older, because an intermediary can replay an older validly
+signed policy.
 
 `NewRefusal` signs a `Refusal` under `VKS_SUPPORT_REFUSAL_V1`. It names the
 refused signer hello by its 32-byte nonce, carries the minimum release as its
-`MAJOR.MINOR.PATCH` string (refused if it fails `Release.Validate`), a reason
-other than `ReasonNone`, and a detail of at most 256 bytes. A refusal has no decoder: both sides rebuild it from
-transport fields. `Verify(pub, expectedHelloNonce)` checks the version, then
-that the nonce equals the one the caller sent (`ErrInvalid` otherwise), then
-the signature, so a refusal for another connection attempt does not verify.
+`MAJOR.MINOR.PATCH` string (refused if it is `0.0.0` or fails
+`Release.Validate`), a reason other than `ReasonNone` of at most 64 bytes
+(`MaxReasonBytes`), and a detail of at most 256 bytes; reason and detail must
+be valid UTF-8. The reason is not checked against the reasons this build
+names. A refusal has no decoder: both sides rebuild it from transport fields.
+`Verify(pub, expectedHelloNonce)` checks the version, then that the nonce
+equals the one the caller sent (`ErrInvalid` otherwise), then the signature, so
+a refusal for another connection attempt does not verify.
 
 The vectors `testdata/vectors/support_policy.json` and
 `testdata/vectors/support_refusal.json` fix both encodings and signatures.

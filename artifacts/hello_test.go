@@ -321,9 +321,14 @@ func TestHubHelloBodyRefusesMalformedSupport(t *testing.T) {
 	pub, priv := testKeypair(t)
 
 	refused := map[string]func(*support.Status){
-		"state 0":             func(s *support.Status) { s.State = 0 },
-		"state 3":             func(s *support.Status) { s.State = 3 },
-		"detail too long":     func(s *support.Status) { s.Detail = strings.Repeat("x", support.MaxDetailBytes+1) },
+		"state 0":          func(s *support.Status) { s.State = 0 },
+		"state 3":          func(s *support.Status) { s.State = 3 },
+		"detail too long":  func(s *support.Status) { s.Detail = strings.Repeat("x", support.MaxDetailBytes+1) },
+		"detail not UTF-8": func(s *support.Status) { s.Detail = "fixes \xff" },
+		"reason too long": func(s *support.Status) {
+			s.Reason = support.Reason(strings.Repeat("x", support.MaxReasonBytes+1))
+		},
+		"reason not UTF-8":    func(s *support.Status) { s.Reason = support.Reason("patch_\xff") },
 		"latest out of range": func(s *support.Status) { s.LatestRelease.Patch = support.MaxReleaseNumber + 1 },
 	}
 
@@ -336,6 +341,7 @@ func TestHubHelloBodyRefusesMalformedSupport(t *testing.T) {
 
 	longest := testStatus()
 	longest.Detail = strings.Repeat("x", support.MaxDetailBytes)
+	longest.Reason = support.Reason(strings.Repeat("x", support.MaxReasonBytes))
 	_, err := newTestHubHello(t, priv, pub, longest)
 	require.NoError(t, err)
 
@@ -431,6 +437,8 @@ func TestSignerHelloBodyVectorFileReproducesTheEncoding(t *testing.T) {
 	capabilities, err := support.NormalizeCapabilities(rec.Capabilities)
 	require.NoError(t, err)
 	require.Len(t, capabilities, len(rec.Capabilities))
+	require.Equal(t, rec.Capabilities, capabilityStrings(capabilities),
+		"the vector records its capabilities in canonical order")
 
 	got, err := artifacts.NewSignerHelloBody(
 		priv, parseOptionalUUID(t, rec.SignerID), parseOptionalUUID(t, rec.HubID),
@@ -495,4 +503,13 @@ func mustParseRelease(t *testing.T, s string) support.Release {
 	require.NoError(t, err)
 
 	return release
+}
+
+func capabilityStrings(capabilities []support.Capability) []string {
+	out := make([]string, len(capabilities))
+	for i, capability := range capabilities {
+		out[i] = string(capability)
+	}
+
+	return out
 }

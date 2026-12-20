@@ -140,6 +140,11 @@ func TestNewRefusalRefusesBadInputs(t *testing.T) {
 		"detail over 256 bytes in 129 runes": {
 			nonce: helloNonce(), reason: support.ReasonLineExpired, detail: strings.Repeat("é", 129),
 		},
+		"reason over 64 bytes": {
+			nonce: helloNonce(), reason: support.Reason(strings.Repeat("x", support.MaxReasonBytes+1)),
+		},
+		"reason not UTF-8": {nonce: helloNonce(), reason: support.Reason("line_\xff")},
+		"detail not UTF-8": {nonce: helloNonce(), reason: support.ReasonLineExpired, detail: "end \xff"},
 	}
 
 	for name, tc := range cases {
@@ -155,6 +160,16 @@ func TestNewRefusalRefusesBadInputs(t *testing.T) {
 	_, err := support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
 		minimum, support.ReasonLineExpired, strings.Repeat("x", support.MaxDetailBytes), baseMs)
 	require.NoError(t, err)
+
+	// The vocabulary of reasons is open: any well-formed reason up to the
+	// bound is accepted.
+	_, err = support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
+		minimum, support.Reason(strings.Repeat("x", support.MaxReasonBytes)), "", baseMs)
+	require.NoError(t, err)
+
+	_, err = support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
+		support.Release{}, support.ReasonLineUnknown, "", baseMs)
+	require.ErrorIs(t, err, support.ErrInvalid, "zero minimum release")
 
 	for _, bad := range []support.Release{
 		{Major: support.MaxReleaseNumber + 1, Minor: 0, Patch: 0},

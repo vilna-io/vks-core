@@ -136,6 +136,7 @@ func policyShapeRefusals() map[string]func(p *support.Policy) {
 		"detail over 256 bytes": func(p *support.Policy) {
 			p.Lines[0].Detail = strings.Repeat("x", support.MaxDetailBytes+1)
 		},
+		"detail not UTF-8": func(p *support.Policy) { p.Lines[1].Detail = "fixes \xff" },
 		"major above the wire bound": func(p *support.Policy) {
 			p.Lines[1].Line.Major = support.MaxReleaseNumber + 1
 		},
@@ -251,7 +252,6 @@ func TestPolicyEvaluate(t *testing.T) {
 				State:                support.StateUpdateAvailable,
 				LatestRelease:        latest,
 				SupportedUntilUnixMs: baseMs + 20*day,
-				Reason:               support.ReasonLineExpired,
 				Detail:               "0.9 reaches end of support",
 			}},
 		},
@@ -273,7 +273,6 @@ func TestPolicyEvaluate(t *testing.T) {
 				State:                support.StateUpdateAvailable,
 				LatestRelease:        latest,
 				SupportedUntilUnixMs: baseMs + 20*day,
-				Reason:               support.ReasonLineExpired,
 				Detail:               "0.9 reaches end of support",
 			}},
 		},
@@ -410,4 +409,106 @@ func ExamplePolicy_Evaluate() {
 	v := p.Evaluate(r, baseMs+15*day)
 	fmt.Println(v.Admitted, v.Reason, v.MinimumRelease)
 	// Output: false patch_required 0.10.2
+}
+
+// gridPolicies are the policies the evaluation grid runs over: the fixture,
+// its newest line alone, the fixture with a third line after a gap, and a
+// policy whose oldest line is 0.0 with a mandatory patch.
+func gridPolicies() map[string]*support.Policy {
+	single := fixturePolicy()
+	single.Lines = single.Lines[1:]
+
+	gap := fixturePolicy()
+	gap.Lines[1].SupportedUntilUnixMs = baseMs + 40*day
+	gap.Lines = append(gap.Lines, support.PolicyLine{
+		Line:                   support.Line{Major: 1, Minor: 1},
+		LatestPatch:            4,
+		ReleasedAtUnixMs:       baseMs + 18*day,
+		MinimumPatch:           1,
+		MinimumPatchFromUnixMs: baseMs + 30*day,
+	})
+
+	zero := fixturePolicy()
+	zero.Lines[0] = support.PolicyLine{
+		Line:                   support.Line{Major: 0, Minor: 0},
+		LatestPatch:            2,
+		ReleasedAtUnixMs:       baseMs,
+		SupportedUntilUnixMs:   baseMs + 20*day,
+		MinimumPatch:           2,
+		MinimumPatchFromUnixMs: baseMs + 5*day,
+	}
+
+	return map[string]*support.Policy{"fixture": fixturePolicy(), "single": single, "gap": gap, "zero": zero}
+}
+
+// gridReleases are releases on, between, below and above the lines of
+// every grid policy, each with patches below, at and above the line's
+// minimum and latest patch.
+func gridReleases() []support.Release {
+	lines := []support.Line{
+		{Major: 0, Minor: 0}, {Major: 0, Minor: 8}, {Major: 0, Minor: 9}, {Major: 0, Minor: 10},
+		{Major: 0, Minor: 11}, {Major: 1, Minor: 0}, {Major: 1, Minor: 1}, {Major: 1, Minor: 2},
+	}
+
+	const patches = 6
+
+	releases := make([]support.Release, 0, len(lines)*patches)
+
+	for _, line := range lines {
+		for patch := range uint64(patches) {
+			releases = append(releases, support.Release{Major: line.Major, Minor: line.Minor, Patch: patch})
+		}
+	}
+
+	return releases
+}
+
+// gridTimes are the moments one millisecond before, at and after each
+// deadline and enforcement time of p, and the issue time.
+func gridTimes(p *support.Policy) []int64 {
+	times := []int64{p.IssuedAtUnixMs}
+
+	for _, line := range p.Lines {
+		for _, moment := range []int64{line.SupportedUntilUnixMs, line.MinimumPatchFromUnixMs} {
+			if moment != 0 {
+				times = append(times, moment-1, moment, moment+1)
+			}
+		}
+	}
+
+	return times
+}
+
+func TestPolicyEvaluateGrid(t *testing.T) {
+	t.Parallel()
+
+	for name, p := range gridPolicies() {
+		require.NoError(t, p.Validate(), name)
+
+		for _, evaluated := range gridReleases() {
+			for _, now := range gridTimes(p) {
+				got := p.Evaluate(evaluated, now)
+				where := fmt.Sprintf("%s: %s at %d", name, evaluated, now)
+
+				if !got.Admitted {
+					require.NotEqual(t, support.Release{}, got.MinimumRelease, where)
+					require.NoError(t, got.MinimumRelease.Validate(), where)
+					require.GreaterOrEqual(t, got.MinimumRelease.Line().Compare(evaluated.Line()), 0, where)
+					require.Contains(t, []support.Reason{
+						support.ReasonLineUnknown, support.ReasonLineExpired, support.ReasonPatchRequired,
+					}, got.Reason, where)
+
+					continue
+				}
+
+				// An admitted status carries a reason only for a pending
+				// mandatory patch.
+				if got.Status.UpdateRequired {
+					require.Equal(t, support.ReasonPatchRequired, got.Status.Reason, where)
+				} else {
+					require.Equal(t, support.ReasonNone, got.Status.Reason, where)
+				}
+			}
+		}
+	}
 }

@@ -3,6 +3,7 @@ package artifacts
 import (
 	"fmt"
 	"slices"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -151,8 +152,10 @@ type HubHelloBody struct {
 // NewHubHelloBody builds and signs a HubHelloBody. Version and
 // IdentitySignature are always the constructor's own, never the caller's.
 // It refuses a hub release or latest release without a wire form, a state
-// other than support.StateSupported and support.StateUpdateAvailable, and a
-// detail longer than support.MaxDetailBytes.
+// other than support.StateSupported and support.StateUpdateAvailable, a
+// reason longer than support.MaxReasonBytes, a detail longer than
+// support.MaxDetailBytes, and a reason or detail that is not valid UTF-8. It
+// does not check that the reason is one support names.
 func NewHubHelloBody(
 	priv identity.PrivateKey, hubID, signerID uuid.UUID, hubPub identity.PublicKey,
 	nonce []byte, sentAtUnixMs int64,
@@ -272,8 +275,20 @@ func validateHubHelloSupport(hubRelease support.Release, status support.Status) 
 		return fmt.Errorf("%w: hub hello support state %d is unknown", ErrInvalid, status.State)
 	}
 
+	if len(status.Reason) > support.MaxReasonBytes {
+		return fmt.Errorf("%w: hub hello reason is longer than %d bytes", ErrInvalid, support.MaxReasonBytes)
+	}
+
+	if !utf8.ValidString(string(status.Reason)) {
+		return fmt.Errorf("%w: hub hello reason is not valid UTF-8", ErrInvalid)
+	}
+
 	if len(status.Detail) > support.MaxDetailBytes {
 		return fmt.Errorf("%w: hub hello detail is longer than %d bytes", ErrInvalid, support.MaxDetailBytes)
+	}
+
+	if !utf8.ValidString(status.Detail) {
+		return fmt.Errorf("%w: hub hello detail is not valid UTF-8", ErrInvalid)
 	}
 
 	return nil

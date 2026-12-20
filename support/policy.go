@@ -2,6 +2,7 @@ package support
 
 import (
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -15,6 +16,9 @@ const (
 
 	// MaxDetailBytes is the longest policy text for a reason, in bytes.
 	MaxDetailBytes = 256
+
+	// MaxReasonBytes is the longest reason, in bytes.
+	MaxReasonBytes = 64
 )
 
 // State is the support state an admitted signer is told.
@@ -30,11 +34,15 @@ const (
 	StateUpdateAvailable State = 2
 )
 
-// Reason names why a release is refused, or what an admitted release should
-// expect.
+// Reason names why a release is refused, or why an admitted release must
+// update. The vocabulary is open: a receiver may meet a reason this build does
+// not name. On the wire a reason is valid UTF-8 of at most MaxReasonBytes.
 type Reason string
 
-// The reasons.
+// The reasons. A refusing Verdict carries ReasonLineUnknown,
+// ReasonLineExpired or ReasonPatchRequired; an admitted Status carries
+// ReasonPatchRequired while a mandatory patch is pending and ReasonNone
+// otherwise.
 const (
 	ReasonNone          Reason = ""
 	ReasonLineExpired   Reason = "line_expired"
@@ -42,14 +50,17 @@ const (
 	ReasonPatchRequired Reason = "patch_required"
 )
 
-// Status is what an admitted signer is told.
+// Status is what an admitted signer is told. Reason is ReasonPatchRequired,
+// with UpdateRequired set, while a mandatory patch is pending, and ReasonNone
+// otherwise: a line that only has a deadline sets SupportedUntilUnixMs and
+// Detail but no reason.
 type Status struct {
 	State                State
 	LatestRelease        Release // newest release the policy knows, or the evaluated one if newer
 	SupportedUntilUnixMs int64   // 0: no deadline
-	UpdateRequired       bool    // a mandatory patch is pending or in force
+	UpdateRequired       bool    // a mandatory patch is pending
 	Reason               Reason
-	Detail               string // policy text for the reason, at most 256 bytes
+	Detail               string // the line's policy text, at most 256 bytes
 }
 
 // PolicyLine is the support of one minor line.
@@ -80,7 +91,8 @@ type Verdict struct {
 	// MinimumRelease, meaningful when refused, is the oldest release the
 	// policy accepts now on the refused release's own line or a newer one:
 	// it never points to an older line. Its patch is the line's minimum
-	// patch once that minimum is enforced, else 0.
+	// patch once that minimum is enforced, else 0. On a policy that passed
+	// Validate it is never the zero release.
 	MinimumRelease Release
 	Reason         Reason // set only on a refusal
 	Detail         string // set only on a refusal
@@ -195,6 +207,10 @@ func (l PolicyLine) validate() error {
 		return fmt.Errorf("%w: policy line %s: detail is longer than %d bytes", ErrInvalid, l.Line, MaxDetailBytes)
 	}
 
+	if !utf8.ValidString(l.Detail) {
+		return fmt.Errorf("%w: policy line %s: detail is not valid UTF-8", ErrInvalid, l.Line)
+	}
+
 	return l.validateTimes()
 }
 
@@ -251,7 +267,6 @@ func (l PolicyLine) status(release, latest Release) Status {
 			status.SupportedUntilUnixMs = l.MinimumPatchFromUnixMs
 		}
 	case l.SupportedUntilUnixMs != 0:
-		status.Reason = ReasonLineExpired
 		status.Detail = l.Detail
 	default:
 	}
@@ -278,7 +293,10 @@ func (p *Policy) line(want Line) (PolicyLine, bool) {
 }
 
 // minimumRelease is the oldest release the policy accepts at nowUnixMs on
-// line from or a newer line.
+// line from or a newer line. On a policy that passed Validate it is never the
+// zero release: a refused release's line is not newer than the newest line,
+// which has no deadline and never expires, and line 0.0 yields 0.0.0 only while
+// it is unexpired without an enforced patch, when it refuses no 0.0 release.
 func (p *Policy) minimumRelease(from Line, nowUnixMs int64) Release {
 	for _, line := range p.Lines {
 		if line.Line.Compare(from) < 0 || line.expired(nowUnixMs) {

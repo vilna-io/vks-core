@@ -71,6 +71,11 @@ func (l PolicyLine) canonical() []byte {
 // Verify checks the policy version and then p.IdentitySignature against
 // p.Canonical() under pub. It does not run Validate: DecodePolicy and
 // NewPolicy already have.
+//
+// A policy that verifies may still not be the one to apply. The caller checks
+// that HubID is the hub it enrolled with, and does not replace a policy with
+// one whose IssuedAtUnixMs is older: an intermediary can replay an older
+// validly signed policy.
 func (p *Policy) Verify(pub identity.PublicKey) error {
 	if p.Version != PolicyVersion {
 		return fmt.Errorf("%w: support policy version %d, want %d", ErrUnsupported, p.Version, PolicyVersion)

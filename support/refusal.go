@@ -3,6 +3,7 @@ package support
 import (
 	"bytes"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -35,9 +36,11 @@ type Refusal struct {
 
 // NewRefusal builds a refusal at RefusalVersion and signs its canonical
 // bytes under canonical.DomainSupportRefusal. It refuses a hello nonce that
-// is not 32 bytes, ReasonNone, a minimum release that fails Validate, and a
-// detail longer than MaxDetailBytes. The
-// refusal holds its own copy of helloNonce.
+// is not 32 bytes; ReasonNone, a reason longer than MaxReasonBytes and one
+// that is not valid UTF-8; a minimum release that is the zero release or
+// fails Validate; and a detail longer than MaxDetailBytes or not valid UTF-8.
+// It does not check that the reason is one this build names. The refusal
+// holds its own copy of helloNonce.
 func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce []byte,
 	minimum Release, reason Reason, detail string, sentAtUnixMs int64,
 ) (*Refusal, error) {
@@ -49,6 +52,18 @@ func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce 
 		return nil, fmt.Errorf("%w: a refusal needs a reason", ErrInvalid)
 	}
 
+	if len(reason) > MaxReasonBytes {
+		return nil, fmt.Errorf("%w: refusal reason is longer than %d bytes", ErrInvalid, MaxReasonBytes)
+	}
+
+	if !utf8.ValidString(string(reason)) {
+		return nil, fmt.Errorf("%w: refusal reason is not valid UTF-8", ErrInvalid)
+	}
+
+	if minimum == (Release{Major: 0, Minor: 0, Patch: 0}) {
+		return nil, fmt.Errorf("%w: refusal minimum release is 0.0.0", ErrInvalid)
+	}
+
 	err := minimum.Validate()
 	if err != nil {
 		return nil, fmt.Errorf("refusal minimum release: %w", err)
@@ -56,6 +71,10 @@ func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce 
 
 	if len(detail) > MaxDetailBytes {
 		return nil, fmt.Errorf("%w: refusal detail is longer than %d bytes", ErrInvalid, MaxDetailBytes)
+	}
+
+	if !utf8.ValidString(detail) {
+		return nil, fmt.Errorf("%w: refusal detail is not valid UTF-8", ErrInvalid)
 	}
 
 	refusal := &Refusal{
