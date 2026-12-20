@@ -9,9 +9,9 @@ software versions.
 `ParseRelease` accepts only `MAJOR.MINOR.PATCH` in decimal: no leading zeros,
 no `v` prefix, no pre-release or build suffix, no surrounding space, and each
 number at most 999999 (`MaxReleaseNumber`). `Release.Validate` refuses a
-release built with a larger number. `Release.String` returns the same form. `Release.Compare`
-and `Line.Compare` return -1, 0 or 1. `Release.Line` drops the patch number;
-`Line.String` renders it as `MAJOR.MINOR`.
+release built with a larger number. `Release.String` returns the same form.
+`Release.Compare` and `Line.Compare` return -1, 0 or 1. `Release.Line` drops
+the patch number; `Line.String` renders it as `MAJOR.MINOR`.
 
 `ParseCapability` accepts names matching
 `^[a-z][a-z0-9]*(\.[a-z0-9]+)+\.v[1-9][0-9]*$` of at most 64 bytes, such as
@@ -89,8 +89,8 @@ a refusal for another connection attempt does not verify.
 The vectors `testdata/vectors/support_policy.json` and
 `testdata/vectors/support_refusal.json` fix both encodings and signatures.
 
-Version and capability data is a compatibility mechanism, never a source of trust or
-authorization.
+Version and capability data is a compatibility mechanism, never a source of
+trust or authorization.
 
 ## Errors
 

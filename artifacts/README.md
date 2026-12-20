@@ -74,10 +74,11 @@ Each signed format has a list of supported layouts. A decoder or `Verify`
 refuses any other layout. Hello bodies are layout 2; every other artifact and
 the certificate container are layout 1. A format gains a second layout as a
 separate file with its own vectors, and that file is removed when the layout
-stops being supported. Only signer protocol 2 is supported. Strict positional decoders reject truncation, nonminimal
-prefixes, repeated framing errors and tails. There is no dual decoding or fallback.
-Preserve canonical bodies, signatures and raw results exactly; returned bytes
-are owned copies. Clock-based freshness belongs to the caller.
+stops being supported. Only signer protocol 2 is supported. Strict positional
+decoders reject truncation, nonminimal prefixes, repeated framing errors and
+tails. A decoder picks the layout by its number; there is no fallback to
+another layout. Preserve canonical bodies, signatures and raw results exactly;
+returned bytes are owned copies. Clock-based freshness belongs to the caller.
 
 Use errors.Is with ErrInvalid (shape/content), ErrUnsupported (layout/profile),
 ErrSignatureInvalid (signature/attestation/audit chain) and ErrIntentInvalid
