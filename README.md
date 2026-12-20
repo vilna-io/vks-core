@@ -53,6 +53,7 @@ its dependency versions; `go.work` is only for local development.
 - [accessrule](accessrule/README.md): bounded access structures and minimal quorums.
 - [protocol](protocol/README.md): typed protocol vocabulary and format mappings.
 - [keyprofile](keyprofile/README.md): suite-specific key and signature validation.
+- [support](support/README.md): release versions and minor lines.
 - [envelope](envelope/README.md): authenticated, encrypted MPC messages.
 - [secp256k1](secp256k1/README.md): strict DER, low-S validation and parity recovery.
 - [chain](chain/README.md): explicit family composition and signing plans.
