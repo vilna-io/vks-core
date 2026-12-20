@@ -80,11 +80,28 @@ func TestPolicyValidateAcceptsFixture(t *testing.T) {
 func TestPolicyValidateRefuses(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]func(p *support.Policy){
-		"wrong version": func(p *support.Policy) { p.Version = support.PolicyVersion + 1 },
-		"zero version":  func(p *support.Policy) { p.Version = 0 },
-		"nil hub id":    func(p *support.Policy) { p.HubID = uuid.Nil },
-		"no lines":      func(p *support.Policy) { p.Lines = nil },
+	cases := policyShapeRefusals()
+	cases["wrong version"] = func(p *support.Policy) { p.Version = support.PolicyVersion + 1 }
+	cases["zero version"] = func(p *support.Policy) { p.Version = 0 }
+
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			p := fixturePolicy()
+			mutate(p)
+			require.ErrorIs(t, p.Validate(), support.ErrInvalid)
+		})
+	}
+}
+
+// policyShapeRefusals are the mutations of fixturePolicy that Validate
+// refuses, other than the version: a decoder reports a foreign version
+// before it reads anything else.
+func policyShapeRefusals() map[string]func(p *support.Policy) {
+	return map[string]func(p *support.Policy){
+		"nil hub id": func(p *support.Policy) { p.HubID = uuid.Nil },
+		"no lines":   func(p *support.Policy) { p.Lines = nil },
 		"too many lines": func(p *support.Policy) {
 			p.Lines = make([]support.PolicyLine, support.MaxPolicyLines+1)
 			for i := range p.Lines {
@@ -111,16 +128,6 @@ func TestPolicyValidateRefuses(t *testing.T) {
 		"detail over 256 bytes": func(p *support.Policy) {
 			p.Lines[0].Detail = strings.Repeat("x", support.MaxDetailBytes+1)
 		},
-	}
-
-	for name, mutate := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			p := fixturePolicy()
-			mutate(p)
-			require.ErrorIs(t, p.Validate(), support.ErrInvalid)
-		})
 	}
 }
 

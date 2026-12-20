@@ -1,7 +1,8 @@
 # support
 
-Release versions, minor lines and capability names that a coordination hub and
-a signer node use to talk about software versions.
+Release versions, minor lines, capability names, the signed support policy and
+the signed refusal that a coordination hub and a signer node use to talk about
+software versions.
 
 ## Contract
 
@@ -43,6 +44,32 @@ signature.
 A refusal carries `MinimumRelease`: the oldest release the policy accepts now
 on the refused release's own line or a newer one, never an older line.
 
+## Signed bodies
+
+Both bodies are encoded positionally through `canonical` and signed with the
+hub's identity key. The signature never covers itself.
+
+`NewPolicy` builds a policy at `PolicyVersion`, runs `Validate` and signs it
+under `VKS_SUPPORT_POLICY_V1`. The fields are version, hub id, issued at, and
+the lines as one repeated field; each line is a body of exactly eight fields:
+major, minor, latest patch, released at, supported until, minimum patch,
+minimum patch from and detail. `DecodePolicy` reverses `Canonical`: it reads
+the version first and returns `ErrUnsupported` for another one, returns
+`ErrInvalid` for malformed bytes, trailing bytes or a policy that fails
+`Validate`, and leaves `IdentitySignature` nil. `Verify` checks the version
+and then the signature; it does not run `Validate` again.
+
+`NewRefusal` signs a `Refusal` under `VKS_SUPPORT_REFUSAL_V1`. It names the
+refused signer hello by its 32-byte nonce, carries the minimum release as its
+`MAJOR.MINOR.PATCH` string, a reason other than `ReasonNone`, and a detail of
+at most 256 bytes. A refusal has no decoder: both sides rebuild it from
+transport fields. `Verify(pub, expectedHelloNonce)` checks the version, then
+that the nonce equals the one the caller sent (`ErrInvalid` otherwise), then
+the signature, so a refusal for another connection attempt does not verify.
+
+The vectors `testdata/vectors/support_policy.json` and
+`testdata/vectors/support_refusal.json` fix both encodings and signatures.
+
 Version and capability data is a compatibility mechanism, never a source of trust or
 authorization.
 
@@ -51,3 +78,4 @@ authorization.
 `ErrInvalid` identifies a string or field that does not parse or validate.
 `ErrUnsupported` identifies a layout version this build does not speak.
 `ErrSignatureInvalid` identifies a signature that does not verify.
+A refusal answering another hello nonce is `ErrInvalid`.

@@ -23,7 +23,7 @@
 // See docs/adr/003-canonical-artifacts.md.
 //
 // The vector directory itself is generated, never hand-edited: gen/ rebuilds
-// all twenty files from the same constructors and literals the owning
+// all twenty-two files from the same constructors and literals the owning
 // packages' reproduction tests use, and mise's verify task refuses a dirty
 // diff after regeneration.
 //
@@ -57,6 +57,7 @@ func wantArtifacts() []string {
 		"certificate", "certificate_acceptance", "certificate_file",
 		"tx_intent", "transaction_approval", "transaction_result",
 		"audit_event", "hello", "enrollment_challenge",
+		"support_policy", "support_refusal",
 	}
 }
 
