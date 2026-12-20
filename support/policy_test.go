@@ -1,0 +1,326 @@
+package support_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/vilna-io/vks-core/support"
+)
+
+const (
+	day    int64 = 24 * 60 * 60 * 1000
+	baseMs int64 = 1_800_000_000_000
+)
+
+// fixturePolicy has two lines: 0.9, released at T0 and supported until
+// T0+20d, and 0.10, released at T0+10d with latest patch 3 and patch 2
+// mandatory from T0+15d.
+func fixturePolicy() *support.Policy {
+	return &support.Policy{
+		Version:        support.PolicyVersion,
+		HubID:          uuid.MustParse("6f1c2b0e-3d4a-4f5b-8c6d-7e8f9a0b1c2d"),
+		IssuedAtUnixMs: baseMs + 10*day,
+		Lines: []support.PolicyLine{
+			{
+				Line:                 support.Line{Major: 0, Minor: 9},
+				ReleasedAtUnixMs:     baseMs,
+				SupportedUntilUnixMs: baseMs + 20*day,
+				Detail:               "0.9 reaches end of support",
+			},
+			{
+				Line:                   support.Line{Major: 0, Minor: 10},
+				LatestPatch:            3,
+				ReleasedAtUnixMs:       baseMs + 10*day,
+				MinimumPatch:           2,
+				MinimumPatchFromUnixMs: baseMs + 15*day,
+				Detail:                 "0.10.2 fixes a signing bug",
+			},
+		},
+	}
+}
+
+func release(t *testing.T, s string) support.Release {
+	t.Helper()
+
+	r, err := support.ParseRelease(s)
+	require.NoError(t, err)
+
+	return r
+}
+
+func TestPolicyValidateAcceptsFixture(t *testing.T) {
+	t.Parallel()
+
+	require.NoError(t, fixturePolicy().Validate())
+
+	single := fixturePolicy()
+	single.Lines = single.Lines[1:]
+	require.NoError(t, single.Validate())
+
+	maxLines := fixturePolicy()
+	maxLines.Lines = make([]support.PolicyLine, support.MaxPolicyLines)
+	for i := range maxLines.Lines {
+		maxLines.Lines[i] = support.PolicyLine{
+			Line:                 support.Line{Major: 1, Minor: uint64(i)},
+			SupportedUntilUnixMs: baseMs,
+		}
+	}
+	maxLines.Lines[len(maxLines.Lines)-1].SupportedUntilUnixMs = 0
+	require.NoError(t, maxLines.Validate())
+
+	longDetail := fixturePolicy()
+	longDetail.Lines[1].Detail = strings.Repeat("x", support.MaxDetailBytes)
+	require.NoError(t, longDetail.Validate())
+}
+
+func TestPolicyValidateRefuses(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]func(p *support.Policy){
+		"wrong version": func(p *support.Policy) { p.Version = support.PolicyVersion + 1 },
+		"zero version":  func(p *support.Policy) { p.Version = 0 },
+		"nil hub id":    func(p *support.Policy) { p.HubID = uuid.Nil },
+		"no lines":      func(p *support.Policy) { p.Lines = nil },
+		"too many lines": func(p *support.Policy) {
+			p.Lines = make([]support.PolicyLine, support.MaxPolicyLines+1)
+			for i := range p.Lines {
+				p.Lines[i] = support.PolicyLine{
+					Line:                 support.Line{Major: 1, Minor: uint64(i)},
+					SupportedUntilUnixMs: baseMs,
+				}
+			}
+			p.Lines[len(p.Lines)-1].SupportedUntilUnixMs = 0
+		},
+		"unsorted lines": func(p *support.Policy) {
+			p.Lines[0], p.Lines[1] = p.Lines[1], p.Lines[0]
+			p.Lines[0].SupportedUntilUnixMs = baseMs + 20*day
+			p.Lines[1].SupportedUntilUnixMs = 0
+		},
+		"duplicate lines": func(p *support.Policy) {
+			p.Lines[0].Line = p.Lines[1].Line
+		},
+		"newest line with a deadline": func(p *support.Policy) { p.Lines[1].SupportedUntilUnixMs = baseMs + 30*day },
+		"older line without a deadline": func(p *support.Policy) {
+			p.Lines[0].SupportedUntilUnixMs = 0
+		},
+		"minimum patch above latest": func(p *support.Policy) { p.Lines[1].MinimumPatch = 4 },
+		"detail over 256 bytes": func(p *support.Policy) {
+			p.Lines[0].Detail = strings.Repeat("x", support.MaxDetailBytes+1)
+		},
+	}
+
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			p := fixturePolicy()
+			mutate(p)
+			require.ErrorIs(t, p.Validate(), support.ErrInvalid)
+		})
+	}
+}
+
+func TestPolicyEvaluate(t *testing.T) {
+	t.Parallel()
+
+	p := fixturePolicy()
+	require.NoError(t, p.Validate())
+
+	latest := release(t, "0.10.3")
+
+	cases := []struct {
+		name    string
+		release string
+		now     int64
+		want    support.Verdict
+	}{
+		{
+			name:    "rule 1: line newer than the policy",
+			release: "0.11.0",
+			now:     baseMs + 19*day,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:         support.StateSupported,
+				LatestRelease: release(t, "0.11.0"),
+			}},
+		},
+		{
+			name:    "rule 2: line not in the policy",
+			release: "0.8.0",
+			now:     baseMs + 19*day,
+			want: support.Verdict{
+				MinimumRelease: release(t, "0.9.0"),
+				Reason:         support.ReasonLineUnknown,
+			},
+		},
+		{
+			name:    "rule 3: line expired at its deadline",
+			release: "0.9.0",
+			now:     baseMs + 20*day,
+			want: support.Verdict{
+				MinimumRelease: release(t, "0.10.2"),
+				Reason:         support.ReasonLineExpired,
+				Detail:         "0.9 reaches end of support",
+			},
+		},
+		{
+			name:    "rule 3: one millisecond before the deadline",
+			release: "0.9.0",
+			now:     baseMs + 20*day - 1,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:                support.StateUpdateAvailable,
+				LatestRelease:        latest,
+				SupportedUntilUnixMs: baseMs + 20*day,
+				Reason:               support.ReasonLineExpired,
+				Detail:               "0.9 reaches end of support",
+			}},
+		},
+		{
+			name:    "rule 4: mandatory patch in force",
+			release: "0.10.1",
+			now:     baseMs + 15*day,
+			want: support.Verdict{
+				MinimumRelease: release(t, "0.10.2"),
+				Reason:         support.ReasonPatchRequired,
+				Detail:         "0.10.2 fixes a signing bug",
+			},
+		},
+		{
+			name:    "rule 5: older line with a deadline",
+			release: "0.9.0",
+			now:     baseMs + 19*day,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:                support.StateUpdateAvailable,
+				LatestRelease:        latest,
+				SupportedUntilUnixMs: baseMs + 20*day,
+				Reason:               support.ReasonLineExpired,
+				Detail:               "0.9 reaches end of support",
+			}},
+		},
+		{
+			name:    "rule 5: mandatory patch pending",
+			release: "0.10.1",
+			now:     baseMs + 14*day,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:                support.StateUpdateAvailable,
+				LatestRelease:        latest,
+				SupportedUntilUnixMs: baseMs + 15*day,
+				UpdateRequired:       true,
+				Reason:               support.ReasonPatchRequired,
+				Detail:               "0.10.2 fixes a signing bug",
+			}},
+		},
+		{
+			name:    "rule 5: mandatory patch pending one millisecond before it is enforced",
+			release: "0.10.1",
+			now:     baseMs + 15*day - 1,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:                support.StateUpdateAvailable,
+				LatestRelease:        latest,
+				SupportedUntilUnixMs: baseMs + 15*day,
+				UpdateRequired:       true,
+				Reason:               support.ReasonPatchRequired,
+				Detail:               "0.10.2 fixes a signing bug",
+			}},
+		},
+		{
+			name:    "rule 5: minimum patch met, update available",
+			release: "0.10.2",
+			now:     baseMs + 15*day,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:         support.StateUpdateAvailable,
+				LatestRelease: latest,
+			}},
+		},
+		{
+			name:    "rule 5: latest release",
+			release: "0.10.3",
+			now:     baseMs + 30*day,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:         support.StateSupported,
+				LatestRelease: latest,
+			}},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			require.Equal(t, tc.want, p.Evaluate(release(t, tc.release), tc.now))
+		})
+	}
+}
+
+func TestPolicyEvaluatePendingPatchBeforeLineDeadline(t *testing.T) {
+	t.Parallel()
+
+	p := fixturePolicy()
+	p.Lines[0].LatestPatch = 1
+	p.Lines[0].MinimumPatch = 1
+	p.Lines[0].MinimumPatchFromUnixMs = baseMs + 5*day
+	require.NoError(t, p.Validate())
+
+	got := p.Evaluate(release(t, "0.9.0"), baseMs+4*day)
+	require.True(t, got.Admitted)
+	require.Equal(t, baseMs+5*day, got.Status.SupportedUntilUnixMs, "the earlier of patch and line deadline")
+	require.True(t, got.Status.UpdateRequired)
+	require.Equal(t, support.ReasonPatchRequired, got.Status.Reason)
+
+	p.Lines[0].MinimumPatchFromUnixMs = baseMs + 25*day
+	got = p.Evaluate(release(t, "0.9.0"), baseMs+4*day)
+	require.True(t, got.Admitted)
+	require.Equal(t, baseMs+20*day, got.Status.SupportedUntilUnixMs, "the line deadline comes first")
+	require.True(t, got.Status.UpdateRequired)
+	require.Equal(t, support.ReasonPatchRequired, got.Status.Reason)
+}
+
+func TestPolicyEvaluateMinimumRelease(t *testing.T) {
+	t.Parallel()
+
+	p := fixturePolicy()
+
+	// Before the 0.10 patch is enforced the oldest acceptable release is 0.9.0.
+	got := p.Evaluate(release(t, "0.8.5"), baseMs+14*day)
+	require.False(t, got.Admitted)
+	require.Equal(t, release(t, "0.9.0"), got.MinimumRelease)
+
+	// Once 0.9 expires but before the 0.10 patch is enforced it is 0.10.0.
+	p.Lines[1].MinimumPatchFromUnixMs = baseMs + 25*day
+	got = p.Evaluate(release(t, "0.8.5"), baseMs+20*day)
+	require.False(t, got.Admitted)
+	require.Equal(t, release(t, "0.10.0"), got.MinimumRelease)
+}
+
+func TestPolicyEvaluateMinimumReleaseNeverOlderLine(t *testing.T) {
+	t.Parallel()
+
+	// 0.9 is still valid, yet a 0.10 signer refused for its patch is pointed
+	// at its own line, never down to 0.9.0.
+	p := fixturePolicy()
+	refused := release(t, "0.10.0")
+	got := p.Evaluate(refused, baseMs+16*day)
+	require.False(t, got.Admitted)
+	require.Equal(t, support.ReasonPatchRequired, got.Reason)
+	require.Equal(t, release(t, "0.10.2"), got.MinimumRelease)
+	require.Equal(t, 0, got.MinimumRelease.Line().Compare(refused.Line()))
+}
+
+func TestPolicyEvaluateEmptyPolicy(t *testing.T) {
+	t.Parallel()
+
+	got := (&support.Policy{}).Evaluate(release(t, "0.10.0"), baseMs)
+	require.Equal(t, support.Verdict{Reason: support.ReasonLineUnknown}, got)
+}
+
+func ExamplePolicy_Evaluate() {
+	p := fixturePolicy()
+
+	r, _ := support.ParseRelease("0.10.1")
+	v := p.Evaluate(r, baseMs+15*day)
+	fmt.Println(v.Admitted, v.Reason, v.MinimumRelease)
+	// Output: false patch_required 0.10.2
+}
