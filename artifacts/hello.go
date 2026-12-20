@@ -2,25 +2,44 @@ package artifacts
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 
 	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/identity"
 	"github.com/vilna-io/vks-core/protocol"
+	"github.com/vilna-io/vks-core/support"
 )
 
-// SignerHelloBodyVersion is the only SignerHelloBody.Version this package
-// produces.
-const SignerHelloBodyVersion uint64 = 1
+// SignerHelloBodyVersion is the SignerHelloBody layout this package
+// produces. Verify accepts only the layouts in signerHelloLayouts.
+const SignerHelloBodyVersion uint64 = 2
 
-// HubHelloBodyVersion is the only HubHelloBody.Version this package
-// produces.
-const HubHelloBodyVersion uint64 = 1
+// HubHelloBodyVersion is the HubHelloBody layout this package produces.
+// Verify accepts only the layouts in hubHelloLayouts.
+const HubHelloBodyVersion uint64 = 2
+
+// The layouts each hello body's Verify accepts. A new layout is added beside
+// the current one.
+//
+//nolint:gochecknoglobals // one accepted-layout list per hello format, read by Verify only
+var (
+	signerHelloLayouts = []uint64{SignerHelloBodyVersion}
+	hubHelloLayouts    = []uint64{HubHelloBodyVersion}
+)
+
+// supportsHello reports whether a hello body declares a layout in layouts
+// and a signer protocol this build supports.
+func supportsHello(layouts []uint64, version uint64, protocolVersion protocol.SignerProtocolVersion) bool {
+	return slices.Contains(layouts, version) && protocol.SupportsSignerProtocol(protocolVersion)
+}
 
 // SignerHelloBody binds a signer identity, a peer's nonce, and a session
-// generation in one signed statement. Callers must check the expected nonce
-// and enforce session ordering; signature verification alone does neither.
+// generation in one signed statement, together with the signer's release and
+// capabilities. Callers must check the expected nonce and enforce session
+// ordering; signature verification alone does neither. Release and
+// Capabilities are compatibility signals, never authorization.
 type SignerHelloBody struct {
 	Version           uint64
 	ProtocolVersion   protocol.SignerProtocolVersion
@@ -29,15 +48,32 @@ type SignerHelloBody struct {
 	HubNonce          []byte
 	SessionGeneration uint64
 	SentAtUnixMs      int64
-	IdentitySignature []byte // over Canonical() under canonical.DomainSignerHello
+	Release           support.Release
+	Capabilities      []support.Capability // ascending by byte order, unique
+	IdentitySignature []byte               // over Canonical() under canonical.DomainSignerHello
 }
 
 // NewSignerHelloBody builds and signs a SignerHelloBody. Version and
 // IdentitySignature are always the constructor's own, never the caller's.
+// It refuses a release without a wire form and capabilities that are
+// malformed, not strictly ascending by byte order, or more than
+// support.MaxCapabilities; an empty list is allowed. The body keeps its own
+// copy of capabilities.
 func NewSignerHelloBody(
 	priv identity.PrivateKey, signerID, hubID uuid.UUID, hubNonce []byte,
 	sessionGeneration uint64, sentAtUnixMs int64,
+	release support.Release, capabilities []support.Capability,
 ) (*SignerHelloBody, error) {
+	err := release.Validate()
+	if err != nil {
+		return nil, fmt.Errorf("%w: signer hello release: %w", ErrInvalid, err)
+	}
+
+	err = validateHelloCapabilities(capabilities)
+	if err != nil {
+		return nil, err
+	}
+
 	b := &SignerHelloBody{
 		Version:           SignerHelloBodyVersion,
 		ProtocolVersion:   protocol.SignerProtocolV2,
@@ -46,6 +82,8 @@ func NewSignerHelloBody(
 		HubNonce:          hubNonce,
 		SessionGeneration: sessionGeneration,
 		SentAtUnixMs:      sentAtUnixMs,
+		Release:           release,
+		Capabilities:      slices.Clone(capabilities),
 		IdentitySignature: nil,
 	}
 
@@ -70,12 +108,17 @@ func (b *SignerHelloBody) Canonical() []byte {
 		Bytes(b.HubNonce).
 		Uint64(b.SessionGeneration).
 		Int64(b.SentAtUnixMs).
+		String(b.Release.String()).
+		Repeated(len(b.Capabilities), func(i int, sub *canonical.Encoder) {
+			sub.String(string(b.Capabilities[i]))
+		}).
 		Finish()
 }
 
-// Verify checks b.IdentitySignature against b.Canonical() under pub.
+// Verify checks the layout and protocol, then b.IdentitySignature against
+// b.Canonical() under pub. It does not re-validate the field contents.
 func (b *SignerHelloBody) Verify(pub identity.PublicKey) error {
-	if b.Version != SignerHelloBodyVersion || !protocol.SupportsSignerProtocol(b.ProtocolVersion) {
+	if !supportsHello(signerHelloLayouts, b.Version, b.ProtocolVersion) {
 		return fmt.Errorf(
 			"%w: signer hello layout %d protocol %d is unsupported", ErrUnsupported, b.Version, b.ProtocolVersion)
 	}
@@ -88,8 +131,10 @@ func (b *SignerHelloBody) Verify(pub identity.PublicKey) error {
 	return nil
 }
 
-// HubHelloBody carries a peer's signed identity and nonce. HubIdentityPublicKey
-// is not a trust source: Verify requires a separately trusted public key.
+// HubHelloBody carries a peer's signed identity and nonce, the hub's release
+// and the support status the hub tells the signer. HubIdentityPublicKey is not
+// a trust source: Verify requires a separately trusted public key. HubRelease
+// and Support are compatibility signals, never authorization.
 type HubHelloBody struct {
 	Version              uint64
 	ProtocolVersion      protocol.SignerProtocolVersion
@@ -98,15 +143,26 @@ type HubHelloBody struct {
 	HubIdentityPublicKey identity.PublicKey
 	Nonce                []byte
 	SentAtUnixMs         int64
+	HubRelease           support.Release
+	Support              support.Status
 	IdentitySignature    []byte
 }
 
 // NewHubHelloBody builds and signs a HubHelloBody. Version and
 // IdentitySignature are always the constructor's own, never the caller's.
+// It refuses a hub release or latest release without a wire form, a state
+// other than support.StateSupported and support.StateUpdateAvailable, and a
+// detail longer than support.MaxDetailBytes.
 func NewHubHelloBody(
 	priv identity.PrivateKey, hubID, signerID uuid.UUID, hubPub identity.PublicKey,
 	nonce []byte, sentAtUnixMs int64,
+	hubRelease support.Release, status support.Status,
 ) (*HubHelloBody, error) {
+	err := validateHubHelloSupport(hubRelease, status)
+	if err != nil {
+		return nil, err
+	}
+
 	b := &HubHelloBody{
 		Version:              HubHelloBodyVersion,
 		ProtocolVersion:      protocol.SignerProtocolV2,
@@ -115,6 +171,8 @@ func NewHubHelloBody(
 		HubIdentityPublicKey: hubPub,
 		Nonce:                nonce,
 		SentAtUnixMs:         sentAtUnixMs,
+		HubRelease:           hubRelease,
+		Support:              status,
 		IdentitySignature:    nil,
 	}
 
@@ -131,8 +189,14 @@ func NewHubHelloBody(
 // Canonical returns b's domain-independent canonical encoding, excluding
 // IdentitySignature for the same reason SignerHelloBody.Canonical does.
 // Field order below is the wire format: Version first, then the field order
-// HubHelloBody declares.
+// HubHelloBody declares, with Support's fields in the order support.Status
+// declares them and UpdateRequired as 0 or 1.
 func (b *HubHelloBody) Canonical() []byte {
+	var updateRequired uint64
+	if b.Support.UpdateRequired {
+		updateRequired = 1
+	}
+
 	return canonical.New().
 		Uint64(b.Version).
 		Uint64(uint64(b.ProtocolVersion)).
@@ -141,12 +205,20 @@ func (b *HubHelloBody) Canonical() []byte {
 		Bytes(b.HubIdentityPublicKey).
 		Bytes(b.Nonce).
 		Int64(b.SentAtUnixMs).
+		String(b.HubRelease.String()).
+		Uint64(uint64(b.Support.State)).
+		String(b.Support.LatestRelease.String()).
+		Int64(b.Support.SupportedUntilUnixMs).
+		Uint64(updateRequired).
+		String(string(b.Support.Reason)).
+		String(b.Support.Detail).
 		Finish()
 }
 
-// Verify checks b.IdentitySignature against b.Canonical() under pub.
+// Verify checks the layout and protocol, then b.IdentitySignature against
+// b.Canonical() under pub. It does not re-validate the field contents.
 func (b *HubHelloBody) Verify(pub identity.PublicKey) error {
-	if b.Version != HubHelloBodyVersion || !protocol.SupportsSignerProtocol(b.ProtocolVersion) {
+	if !supportsHello(hubHelloLayouts, b.Version, b.ProtocolVersion) {
 		return fmt.Errorf(
 			"%w: hub hello layout %d protocol %d is unsupported", ErrUnsupported, b.Version, b.ProtocolVersion)
 	}
@@ -154,6 +226,54 @@ func (b *HubHelloBody) Verify(pub identity.PublicKey) error {
 	err := identity.Verify(pub, canonical.DomainHubHello, b.Canonical(), b.IdentitySignature)
 	if err != nil {
 		return fmt.Errorf("%w: verifying hub hello: %w", ErrSignatureInvalid, err)
+	}
+
+	return nil
+}
+
+// validateHelloCapabilities refuses capabilities a signer hello may not
+// sign: more than support.MaxCapabilities, a malformed name, or a list that
+// is not strictly ascending by byte order, which also rules out duplicates.
+func validateHelloCapabilities(capabilities []support.Capability) error {
+	if len(capabilities) > support.MaxCapabilities {
+		return fmt.Errorf("%w: signer hello: %d capabilities exceed the limit of %d",
+			ErrInvalid, len(capabilities), support.MaxCapabilities)
+	}
+
+	for i, capability := range capabilities {
+		_, err := support.ParseCapability(string(capability))
+		if err != nil {
+			return fmt.Errorf("%w: signer hello capability: %w", ErrInvalid, err)
+		}
+
+		if i > 0 && capabilities[i-1] >= capability {
+			return fmt.Errorf("%w: signer hello capabilities are not strictly ascending at %q",
+				ErrInvalid, capability)
+		}
+	}
+
+	return nil
+}
+
+// validateHubHelloSupport refuses a hub release and support status a hub
+// hello may not sign.
+func validateHubHelloSupport(hubRelease support.Release, status support.Status) error {
+	err := hubRelease.Validate()
+	if err != nil {
+		return fmt.Errorf("%w: hub hello release: %w", ErrInvalid, err)
+	}
+
+	err = status.LatestRelease.Validate()
+	if err != nil {
+		return fmt.Errorf("%w: hub hello latest release: %w", ErrInvalid, err)
+	}
+
+	if status.State != support.StateSupported && status.State != support.StateUpdateAvailable {
+		return fmt.Errorf("%w: hub hello support state %d is unknown", ErrInvalid, status.State)
+	}
+
+	if len(status.Detail) > support.MaxDetailBytes {
+		return fmt.Errorf("%w: hub hello detail is longer than %d bytes", ErrInvalid, support.MaxDetailBytes)
 	}
 
 	return nil

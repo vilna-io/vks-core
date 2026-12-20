@@ -10,6 +10,8 @@ import (
 	"github.com/vilna-io/vks-core/artifacts"
 	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/identity"
+	"github.com/vilna-io/vks-core/protocol"
+	"github.com/vilna-io/vks-core/support"
 )
 
 // Literals only this group of files needs: the pairing nonces, the
@@ -38,6 +40,10 @@ var (
 		"demo certificate: the owner attested no record of the first activation test")
 	errOwnerAcceptedNothing = errors.New("demo certificate: the owner accepted nothing")
 )
+
+// errDemoHelloRefused means the demo policy refuses the demo signer release,
+// a generator defect: the hub hello vector needs an admitted status.
+var errDemoHelloRefused = errors.New("hello: the demo policy refuses the demo signer release")
 
 // buildVaultManifestVector produces vault_manifest.json: the demo vault's
 // recorded fields plus its canonical bytes and domain-separated hash.
@@ -520,9 +526,22 @@ func demoEncryptionPublicKey() []byte {
 
 // buildHelloVector produces hello.json: both signed halves of the pairing
 // handshake, the signer's over the hub's nonce and the hub's over its own.
+// The signer runs 0.10.1 with three capabilities; the hub tells it the
+// status the demo policy gives that release at the hello's time.
 func buildHelloVector() ([]byte, error) {
 	signerPub, signerPriv := seededIdentity(demoOwnerSeed)
 	hubPub, hubPriv := seededIdentity(demoHubSeed)
+
+	signerRelease := support.Release{Major: 0, Minor: demoPolicyNewMinor, Patch: demoPolicyMinimumPatch - 1}
+	hubRelease := support.Release{Major: 0, Minor: demoPolicyNewMinor, Patch: demoPolicyLatestPatch}
+	capabilities := []support.Capability{
+		support.AccountDKGV1, support.FamilyV1(protocol.FamilyEVM), support.TransactionSignV1,
+	}
+
+	status, err := demoHelloStatus(hubPriv, signerRelease)
+	if err != nil {
+		return nil, err
+	}
 
 	signerHello, err := artifacts.NewSignerHelloBody(
 		signerPriv,
@@ -531,6 +550,8 @@ func buildHelloVector() ([]byte, error) {
 		[]byte(demoSignerHelloHubNonce),
 		demoSessionGeneration,
 		demoCreatedAtUnixMs,
+		signerRelease,
+		capabilities,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("signer hello: %w", err)
@@ -543,45 +564,92 @@ func buildHelloVector() ([]byte, error) {
 		hubPub,
 		[]byte(demoHubHelloNonce),
 		demoCreatedAtUnixMs,
+		hubRelease,
+		status,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("hub hello: %w", err)
 	}
 
 	file := map[string]any{
-		keyHubHelloBody: map[string]any{
-			keyCanonicalHex:            hex.EncodeToString(hubHello.Canonical()),
-			keyDomain:                  string(canonical.DomainHubHello),
-			keyHubID:                   hubHello.HubID.String(),
-			keyHubIdentityPublicKeyHex: hex.EncodeToString(hubHello.HubIdentityPublicKey),
-			keyIdentityPublicKeyHex:    hex.EncodeToString(hubPub),
-			keyIdentitySignatureHex:    hex.EncodeToString(hubHello.IdentitySignature),
-			keyNonceHex:                hex.EncodeToString(hubHello.Nonce),
-			keyProtocolVersion:         uint64(hubHello.ProtocolVersion),
-			keySeedHex:                 seededHex(demoHubSeed),
-			keySentAtUnixMs:            hubHello.SentAtUnixMs,
-			keySignerID:                hubHello.SignerID.String(),
-			keyVersion:                 hubHello.Version,
-		},
-		keyNote: noteHello,
-		keySignerHelloBody: map[string]any{
-			keyCanonicalHex:         hex.EncodeToString(signerHello.Canonical()),
-			keyDomain:               string(canonical.DomainSignerHello),
-			keyHubID:                signerHello.HubID.String(),
-			keyHubNonceHex:          hex.EncodeToString(signerHello.HubNonce),
-			keyIdentityPublicKeyHex: hex.EncodeToString(signerPub),
-			keyIdentitySignatureHex: hex.EncodeToString(signerHello.IdentitySignature),
-			keyProtocolVersion:      uint64(signerHello.ProtocolVersion),
-			keySeedHex:              seededHex(demoOwnerSeed),
-			keySentAtUnixMs:         signerHello.SentAtUnixMs,
-			keySessionGeneration:    signerHello.SessionGeneration,
-			keySignerID:             signerHello.SignerID.String(),
-			keyVersion:              signerHello.Version,
-		},
-		keyWarning: warningTestSeed,
+		keyHubHelloBody:    hubHelloRecord(hubHello, hubPub),
+		keyNote:            noteHello,
+		keySignerHelloBody: signerHelloRecord(signerHello, signerPub),
+		keyWarning:         warningTestSeed,
 	}
 
 	return marshalVector(file)
+}
+
+// hubHelloRecord is the recorded form of the demo hub hello.
+func hubHelloRecord(hubHello *artifacts.HubHelloBody, hubPub identity.PublicKey) map[string]any {
+	return map[string]any{
+		keyCanonicalHex:            hex.EncodeToString(hubHello.Canonical()),
+		keyDetail:                  hubHello.Support.Detail,
+		keyDomain:                  string(canonical.DomainHubHello),
+		keyHubID:                   hubHello.HubID.String(),
+		keyHubIdentityPublicKeyHex: hex.EncodeToString(hubHello.HubIdentityPublicKey),
+		keyHubRelease:              hubHello.HubRelease.String(),
+		keyIdentityPublicKeyHex:    hex.EncodeToString(hubPub),
+		keyIdentitySignatureHex:    hex.EncodeToString(hubHello.IdentitySignature),
+		keyLatestRelease:           hubHello.Support.LatestRelease.String(),
+		keyNonceHex:                hex.EncodeToString(hubHello.Nonce),
+		keyProtocolVersion:         uint64(hubHello.ProtocolVersion),
+		keyReason:                  string(hubHello.Support.Reason),
+		keySeedHex:                 seededHex(demoHubSeed),
+		keySentAtUnixMs:            hubHello.SentAtUnixMs,
+		keySignerID:                hubHello.SignerID.String(),
+		keyState:                   uint64(hubHello.Support.State),
+		keySupportedUntilUnixMs:    hubHello.Support.SupportedUntilUnixMs,
+		keyUpdateRequired:          hubHello.Support.UpdateRequired,
+		keyVersion:                 hubHello.Version,
+	}
+}
+
+// signerHelloRecord is the recorded form of the demo signer hello.
+func signerHelloRecord(signerHello *artifacts.SignerHelloBody, signerPub identity.PublicKey) map[string]any {
+	return map[string]any{
+		keyCanonicalHex:         hex.EncodeToString(signerHello.Canonical()),
+		keyCapabilities:         capabilityStrings(signerHello.Capabilities),
+		keyDomain:               string(canonical.DomainSignerHello),
+		keyHubID:                signerHello.HubID.String(),
+		keyHubNonceHex:          hex.EncodeToString(signerHello.HubNonce),
+		keyIdentityPublicKeyHex: hex.EncodeToString(signerPub),
+		keyIdentitySignatureHex: hex.EncodeToString(signerHello.IdentitySignature),
+		keyProtocolVersion:      uint64(signerHello.ProtocolVersion),
+		keyRelease:              signerHello.Release.String(),
+		keySeedHex:              seededHex(demoOwnerSeed),
+		keySentAtUnixMs:         signerHello.SentAtUnixMs,
+		keySessionGeneration:    signerHello.SessionGeneration,
+		keySignerID:             signerHello.SignerID.String(),
+		keyVersion:              signerHello.Version,
+	}
+}
+
+// demoHelloStatus is the status the demo policy gives release at the
+// hello's time.
+func demoHelloStatus(hubPriv identity.PrivateKey, release support.Release) (support.Status, error) {
+	policy, err := support.NewPolicy(hubPriv, mustParseUUID(demoHubIDString), demoCreatedAtUnixMs, demoPolicyLines())
+	if err != nil {
+		return support.Status{}, fmt.Errorf("hello support policy: %w", err)
+	}
+
+	verdict := policy.Evaluate(release, demoCreatedAtUnixMs)
+	if !verdict.Admitted {
+		return support.Status{}, errDemoHelloRefused
+	}
+
+	return verdict.Status, nil
+}
+
+// capabilityStrings returns the capability names as plain strings.
+func capabilityStrings(capabilities []support.Capability) []string {
+	out := make([]string, 0, len(capabilities))
+	for _, capability := range capabilities {
+		out = append(out, string(capability))
+	}
+
+	return out
 }
 
 // buildIntentVector produces tx_intent.json: the demo Sepolia transfer

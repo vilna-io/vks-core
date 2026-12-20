@@ -17,13 +17,10 @@ const (
 	keyMinor                  = "minor"
 	keyLatestPatch            = "latest_patch"
 	keyReleasedAtUnixMs       = "released_at_unix_ms"
-	keySupportedUntilUnixMs   = "supported_until_unix_ms"
 	keyMinimumPatch           = "minimum_patch"
 	keyMinimumPatchFromUnixMs = "minimum_patch_from_unix_ms"
-	keyDetail                 = "detail"
 	keyHelloNonceHex          = "hello_nonce_hex"
 	keyMinimumRelease         = "minimum_release"
-	keyReason                 = "reason"
 )
 
 // The demo policy: line 0.9 supported until the end of the demo window, and

@@ -193,7 +193,9 @@ const (
 		"one signature, so whoever relays the exchange cannot swap either after the fact."
 
 	noteHello = "Signed hello bodies bind peer identities, a nonce, and the session generation. " +
-		"Callers must check the expected nonce and enforce session ordering."
+		"The signer's also binds its release and capabilities, the hub's its release and the " +
+		"support status it tells the signer. Callers must check the expected nonce and enforce " +
+		"session ordering. Version data is a compatibility mechanism, never a source of trust."
 
 	noteEnvelope = "The canonical header is deterministic. sample_envelope uses randomized HPKE " +
 		"encapsulation, so its ciphertext and sender signature are not reproducible constants. " +

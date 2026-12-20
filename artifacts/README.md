@@ -60,12 +60,17 @@ out-of-band comparison is required. See [ADR-008](../docs/adr/008-vault-account-
 ## Enrollment, decoding and errors
 
 Enrollment binds protocol version, signer/relay IDs, challenge, both public keys
-and time. Signer hello binds the paired relay, its nonce and signer-issued durable
-session generation. Relay hello binds the intended signer, identity key, nonce
-and time; the relay does not issue signer generations.
+and time. Signer hello binds the paired relay, its nonce, signer-issued durable
+session generation, the signer's release and its capabilities, sorted ascending
+by byte order and unique. Relay hello binds the intended signer, identity key,
+nonce, time, the relay's release and the support status it tells the signer:
+state, latest release, deadline, whether an update is required, reason and
+detail. The relay does not issue signer generations. Releases, capabilities and
+support status are compatibility signals, never authorization.
 
-Current artifact and certificate-container layouts are version 1; only signer
-protocol 2 is supported. Strict positional decoders reject truncation, nonminimal
+Hello bodies are layout 2 and Verify refuses any other layout. The other
+artifact and certificate-container layouts are version 1; only signer protocol
+2 is supported. Strict positional decoders reject truncation, nonminimal
 prefixes, repeated framing errors and tails. There is no dual decoding or fallback.
 Preserve canonical bodies, signatures and raw results exactly; returned bytes
 are owned copies. Clock-based freshness belongs to the caller.

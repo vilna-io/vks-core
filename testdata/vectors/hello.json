@@ -1,32 +1,45 @@
 {
   "hub_hello_body": {
-    "canonical_hex": "0708000000000000000108000000000000000210019d000000007000800000000000000e10019d00000000700080000000000000012048075a597e721a156e2e0799de5cc0c5324dc6e7eaf1cdd46250868ec53215dd166e6f6e63652d6665646362613938373635343332313008000001941f297c00",
+    "canonical_hex": "0e08000000000000000208000000000000000210019d000000007000800000000000000e10019d00000000700080000000000000012048075a597e721a156e2e0799de5cc0c5324dc6e7eaf1cdd46250868ec53215dd166e6f6e63652d6665646362613938373635343332313008000001941f297c0006302e31302e3308000000000000000206302e31302e330800000194297634000800000000000000010e70617463685f72657175697265641a302e31302e322066697865732061207369676e696e6720627567",
+    "detail": "0.10.2 fixes a signing bug",
     "domain": "VKS_HUB_HELLO_V1",
     "hub_id": "019d0000-0000-7000-8000-00000000000e",
     "hub_identity_public_key_hex": "48075a597e721a156e2e0799de5cc0c5324dc6e7eaf1cdd46250868ec53215dd",
+    "hub_release": "0.10.3",
     "identity_public_key_hex": "48075a597e721a156e2e0799de5cc0c5324dc6e7eaf1cdd46250868ec53215dd",
-    "identity_signature_hex": "9daefd734b176a2f2b003225105b8f0d047a34729f72284c1b5f15f9f7a581c6dc70fa15e63396cf139f5ea61189455a3bbbd8f2c8bf9729adb35f79d005ac02",
+    "identity_signature_hex": "2af87b11ac1cbba6e16126d056b49f9aaa628be219c90e30920020a0c244a4f4d7de0f097f48945a9381aaa1ccd45a96c5439559fbfed85ea984baeaabfb540b",
+    "latest_release": "0.10.3",
     "nonce_hex": "6e6f6e63652d66656463626139383736353433323130",
     "protocol_version": 2,
+    "reason": "patch_required",
     "seed_hex": "3131313131313131313131313131313131313131313131313131313131313131",
     "sent_at_unix_ms": 1735689600000,
     "signer_id": "019d0000-0000-7000-8000-000000000001",
-    "version": 1
+    "state": 2,
+    "supported_until_unix_ms": 1735862400000,
+    "update_required": true,
+    "version": 2
   },
-  "note": "Signed hello bodies bind peer identities, a nonce, and the session generation. Callers must check the expected nonce and enforce session ordering.",
+  "note": "Signed hello bodies bind peer identities, a nonce, and the session generation. The signer's also binds its release and capabilities, the hub's its release and the support status it tells the signer. Callers must check the expected nonce and enforce session ordering. Version data is a compatibility mechanism, never a source of trust.",
   "signer_hello_body": {
-    "canonical_hex": "0708000000000000000108000000000000000210019d000000007000800000000000000110019d000000007000800000000000000e166e6f6e63652d3031323334353637383961626364656608000000000000000708000001941f297c00",
+    "canonical_hex": "0908000000000000000208000000000000000210019d000000007000800000000000000110019d000000007000800000000000000e166e6f6e63652d3031323334353637383961626364656608000000000000000708000001941f297c0006302e31302e3132030e6163636f756e742e646b672e76310d66616d696c792e65766d2e7631137472616e73616374696f6e2e7369676e2e7631",
+    "capabilities": [
+      "account.dkg.v1",
+      "family.evm.v1",
+      "transaction.sign.v1"
+    ],
     "domain": "VKS_SIGNER_HELLO_V1",
     "hub_id": "019d0000-0000-7000-8000-00000000000e",
     "hub_nonce_hex": "6e6f6e63652d30313233343536373839616263646566",
     "identity_public_key_hex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
-    "identity_signature_hex": "4e1d6097826a7af1c37da75bb29f31587d79c8ab40ac20f6347e23960b811db5a1f1f861b7f3dc714cac783dc9bce8380678f84ecdd17ec2c492127a1d966d00",
+    "identity_signature_hex": "f74b2441ba5dad7bfb532387400e4c6eef17e1a3151e765b15803d4836f041c1155a33d29c0c2b06a81804a4c4bd95ad5778e4583fb744ebeeffc32c6063aa0c",
     "protocol_version": 2,
+    "release": "0.10.1",
     "seed_hex": "1111111111111111111111111111111111111111111111111111111111111111",
     "sent_at_unix_ms": 1735689600000,
     "session_generation": 7,
     "signer_id": "019d0000-0000-7000-8000-000000000001",
-    "version": 1
+    "version": 2
   },
   "warning": "The seed below is a TEST key. It exists so this vector is reproducible; it is not, and must never become, a key any deployment uses."
 }
