@@ -65,16 +65,6 @@ func NewSignerHelloBody(
 	sessionGeneration uint64, sentAtUnixMs int64,
 	release support.Release, capabilities []support.Capability,
 ) (*SignerHelloBody, error) {
-	err := release.Validate()
-	if err != nil {
-		return nil, fmt.Errorf("%w: signer hello release: %w", ErrInvalid, err)
-	}
-
-	err = validateHelloCapabilities(capabilities)
-	if err != nil {
-		return nil, err
-	}
-
 	b := &SignerHelloBody{
 		Version:           SignerHelloBodyVersion,
 		ProtocolVersion:   protocol.SignerProtocolV2,
@@ -88,6 +78,11 @@ func NewSignerHelloBody(
 		IdentitySignature: nil,
 	}
 
+	err := b.Validate()
+	if err != nil {
+		return nil, err
+	}
+
 	sig, err := identity.Sign(priv, canonical.DomainSignerHello, b.Canonical())
 	if err != nil {
 		return nil, fmt.Errorf("%w: signing signer hello: %w", ErrInvalid, err)
@@ -96,6 +91,30 @@ func NewSignerHelloBody(
 	b.IdentitySignature = sig
 
 	return b, nil
+}
+
+// Validate checks b's layout, protocol and content, but not its signature. It
+// returns ErrUnsupported for a layout or signer protocol this build does not
+// support, and ErrInvalid for a release without a wire form or capabilities
+// that are malformed, not strictly ascending by byte order, or more than
+// support.MaxCapabilities. A caller that fills in the body without
+// NewSignerHelloBody, for example because its key sits behind a signing
+// function, calls Validate before signing Canonical() under
+// canonical.DomainSignerHello. A receiver that rebuilds the body from
+// transport fields may call it before Verify to refuse malformed content with
+// ErrInvalid instead of a signature failure.
+func (b *SignerHelloBody) Validate() error {
+	if !supportsHello(signerHelloLayouts, b.Version, b.ProtocolVersion) {
+		return fmt.Errorf(
+			"%w: signer hello layout %d protocol %d is unsupported", ErrUnsupported, b.Version, b.ProtocolVersion)
+	}
+
+	err := b.Release.Validate()
+	if err != nil {
+		return fmt.Errorf("%w: signer hello release: %w", ErrInvalid, err)
+	}
+
+	return validateHelloCapabilities(b.Capabilities)
 }
 
 // Canonical returns b's domain-independent encoding in declaration order,
@@ -117,7 +136,8 @@ func (b *SignerHelloBody) Canonical() []byte {
 }
 
 // Verify checks the layout and protocol, then b.IdentitySignature against
-// b.Canonical() under pub. It does not re-validate the field contents.
+// b.Canonical() under pub. It does not check the field contents; Validate
+// does.
 func (b *SignerHelloBody) Verify(pub identity.PublicKey) error {
 	if !supportsHello(signerHelloLayouts, b.Version, b.ProtocolVersion) {
 		return fmt.Errorf(
@@ -161,11 +181,6 @@ func NewHubHelloBody(
 	nonce []byte, sentAtUnixMs int64,
 	hubRelease support.Release, status support.Status,
 ) (*HubHelloBody, error) {
-	err := validateHubHelloSupport(hubRelease, status)
-	if err != nil {
-		return nil, err
-	}
-
 	b := &HubHelloBody{
 		Version:              HubHelloBodyVersion,
 		ProtocolVersion:      protocol.SignerProtocolV2,
@@ -179,6 +194,11 @@ func NewHubHelloBody(
 		IdentitySignature:    nil,
 	}
 
+	err := b.Validate()
+	if err != nil {
+		return nil, err
+	}
+
 	sig, err := identity.Sign(priv, canonical.DomainHubHello, b.Canonical())
 	if err != nil {
 		return nil, fmt.Errorf("%w: signing hub hello: %w", ErrInvalid, err)
@@ -187,6 +207,26 @@ func NewHubHelloBody(
 	b.IdentitySignature = sig
 
 	return b, nil
+}
+
+// Validate checks b's layout, protocol and content, but not its signature. It
+// returns ErrUnsupported for a layout or signer protocol this build does not
+// support, and ErrInvalid for the content NewHubHelloBody refuses: a hub
+// release or latest release without a wire form, a state other than
+// support.StateSupported and support.StateUpdateAvailable, and a reason or
+// detail that is too long or not valid UTF-8. A caller that fills in the body
+// without NewHubHelloBody, for example because its key sits behind a signing
+// function, calls Validate before signing Canonical() under
+// canonical.DomainHubHello. A receiver that rebuilds the body from transport
+// fields may call it before Verify to refuse malformed content with
+// ErrInvalid instead of a signature failure.
+func (b *HubHelloBody) Validate() error {
+	if !supportsHello(hubHelloLayouts, b.Version, b.ProtocolVersion) {
+		return fmt.Errorf(
+			"%w: hub hello layout %d protocol %d is unsupported", ErrUnsupported, b.Version, b.ProtocolVersion)
+	}
+
+	return validateHubHelloSupport(b.HubRelease, b.Support)
 }
 
 // Canonical returns b's domain-independent canonical encoding, excluding
@@ -219,7 +259,8 @@ func (b *HubHelloBody) Canonical() []byte {
 }
 
 // Verify checks the layout and protocol, then b.IdentitySignature against
-// b.Canonical() under pub. It does not re-validate the field contents.
+// b.Canonical() under pub. It does not check the field contents; Validate
+// does.
 func (b *HubHelloBody) Verify(pub identity.PublicKey) error {
 	if !supportsHello(hubHelloLayouts, b.Version, b.ProtocolVersion) {
 		return fmt.Errorf(

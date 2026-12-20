@@ -70,6 +70,14 @@ state, latest release, deadline, whether an update is required, reason and
 detail. The relay does not issue signer generations. Releases, capabilities and
 support status are compatibility signals, never authorization.
 
+A signer whose key sits behind a signing function builds a hello body without
+`NewSignerHelloBody` or `NewHubHelloBody`: it fills in the struct, calls
+`Validate`, signs `Canonical()` under `canonical.DomainSignerHello` or
+`canonical.DomainHubHello`, and sets `IdentitySignature`. `Validate` applies
+the constructor's rules and returns `ErrUnsupported` or `ErrInvalid`; a
+receiver may call it before `Verify`, which checks only layout, protocol and
+signature.
+
 Each signed format has a list of supported layouts. A decoder or `Verify`
 refuses any other layout. Hello bodies are layout 2; every other artifact and
 the certificate container are layout 1. A format gains a second layout as a

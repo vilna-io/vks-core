@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/identity"
 	"github.com/vilna-io/vks-core/support"
 )
@@ -37,6 +38,22 @@ func signedFixtureRefusal(t *testing.T) (*support.Refusal, identity.PublicKey) {
 	require.NoError(t, err)
 
 	return refusal, pub
+}
+
+// handBuiltRefusal is the refusal NewRefusal would build from these
+// inputs, filled in without the constructor and left unsigned.
+func handBuiltRefusal(nonce []byte, minimum support.Release, reason support.Reason, detail string) *support.Refusal {
+	return &support.Refusal{
+		Version:           support.RefusalVersion,
+		HubID:             refusalHubID(),
+		SignerID:          refusalSignerID(),
+		HelloNonce:        nonce,
+		MinimumRelease:    minimum,
+		Reason:            reason,
+		Detail:            detail,
+		SentAtUnixMs:      baseMs,
+		IdentitySignature: nil,
+	}
 }
 
 func TestNewRefusalSignsAndVerifies(t *testing.T) {
@@ -154,22 +171,31 @@ func TestNewRefusalRefusesBadInputs(t *testing.T) {
 			_, err := support.NewRefusal(priv, refusalHubID(), refusalSignerID(), tc.nonce,
 				minimum, tc.reason, tc.detail, baseMs)
 			require.ErrorIs(t, err, support.ErrInvalid)
+
+			hand := handBuiltRefusal(tc.nonce, minimum, tc.reason, tc.detail)
+			require.ErrorIs(t, hand.Validate(), support.ErrInvalid)
 		})
 	}
 
+	longest := strings.Repeat("x", support.MaxDetailBytes)
 	_, err := support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
-		minimum, support.ReasonLineExpired, strings.Repeat("x", support.MaxDetailBytes), baseMs)
+		minimum, support.ReasonLineExpired, longest, baseMs)
 	require.NoError(t, err)
+	require.NoError(t, handBuiltRefusal(helloNonce(), minimum, support.ReasonLineExpired, longest).Validate())
 
 	// The vocabulary of reasons is open: any well-formed reason up to the
 	// bound is accepted.
+	open := support.Reason(strings.Repeat("x", support.MaxReasonBytes))
 	_, err = support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
-		minimum, support.Reason(strings.Repeat("x", support.MaxReasonBytes)), "", baseMs)
+		minimum, open, "", baseMs)
 	require.NoError(t, err)
+	require.NoError(t, handBuiltRefusal(helloNonce(), minimum, open, "").Validate())
 
 	_, err = support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
 		support.Release{}, support.ReasonLineUnknown, "", baseMs)
 	require.ErrorIs(t, err, support.ErrInvalid, "zero minimum release")
+	require.ErrorIs(t, handBuiltRefusal(helloNonce(), support.Release{}, support.ReasonLineUnknown, "").Validate(),
+		support.ErrInvalid, "zero minimum release")
 
 	for _, bad := range []support.Release{
 		{Major: support.MaxReleaseNumber + 1, Minor: 0, Patch: 0},
@@ -179,7 +205,58 @@ func TestNewRefusalRefusesBadInputs(t *testing.T) {
 		_, err = support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
 			bad, support.ReasonPatchRequired, "", baseMs)
 		require.ErrorIs(t, err, support.ErrInvalid, "%s", bad)
+		require.ErrorIs(t, handBuiltRefusal(helloNonce(), bad, support.ReasonPatchRequired, "").Validate(),
+			support.ErrInvalid, "%s", bad)
 	}
+}
+
+func TestRefusalValidateRefusesAnotherVersion(t *testing.T) {
+	t.Parallel()
+
+	for _, version := range []uint64{0, support.RefusalVersion + 1} {
+		refusal := handBuiltRefusal(helloNonce(), release(t, "0.10.2"), support.ReasonPatchRequired, "")
+		refusal.Version = version
+		require.ErrorIs(t, refusal.Validate(), support.ErrUnsupported, "version %d", version)
+	}
+}
+
+// TestRefusalExternalSignerReproducesTheVector: a refusal filled in by hand,
+// validated and signed through a signing function reproduces the
+// constructor's bytes and verifies.
+func TestRefusalExternalSignerReproducesTheVector(t *testing.T) {
+	t.Parallel()
+
+	var file refusalVectorFile
+
+	readVector(t, "support_refusal.json", &file)
+
+	pub, priv := keypairFromSeed(t, mustSeedByte(t, file.SeedHex))
+	sign := func(domain canonical.Domain, message []byte) ([]byte, error) {
+		return identity.Sign(priv, domain, message)
+	}
+
+	nonce := mustDecodeHex(t, file.HelloNonceHex)
+	refusal := &support.Refusal{
+		Version:           file.Version,
+		HubID:             uuid.MustParse(file.HubID),
+		SignerID:          uuid.MustParse(file.SignerID),
+		HelloNonce:        nonce,
+		MinimumRelease:    release(t, file.MinimumRelease),
+		Reason:            support.Reason(file.Reason),
+		Detail:            file.Detail,
+		SentAtUnixMs:      file.SentAtUnixMs,
+		IdentitySignature: nil,
+	}
+	require.NoError(t, refusal.Validate())
+
+	sig, err := sign(canonical.DomainSupportRefusal, refusal.Canonical())
+	require.NoError(t, err)
+
+	refusal.IdentitySignature = sig
+
+	require.Equal(t, file.CanonicalHex, hex.EncodeToString(refusal.Canonical()))
+	require.Equal(t, file.SignatureHex, hex.EncodeToString(refusal.IdentitySignature))
+	require.NoError(t, refusal.Verify(pub, nonce))
 }
 
 // refusalVectorFile mirrors testdata/vectors/support_refusal.json.
