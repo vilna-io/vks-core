@@ -68,9 +68,11 @@ state, latest release, deadline, whether an update is required, reason and
 detail. The relay does not issue signer generations. Releases, capabilities and
 support status are compatibility signals, never authorization.
 
-Hello bodies are layout 2 and Verify refuses any other layout. The other
-artifact and certificate-container layouts are version 1; only signer protocol
-2 is supported. Strict positional decoders reject truncation, nonminimal
+Each signed format has a list of supported layouts. A decoder or `Verify`
+refuses any other layout. Hello bodies are layout 2; every other artifact and
+the certificate container are layout 1. A format gains a second layout as a
+separate file with its own vectors, and that file is removed when the layout
+stops being supported. Only signer protocol 2 is supported. Strict positional decoders reject truncation, nonminimal
 prefixes, repeated framing errors and tails. There is no dual decoding or fallback.
 Preserve canonical bodies, signatures and raw results exactly; returned bytes
 are owned copies. Clock-based freshness belongs to the caller.

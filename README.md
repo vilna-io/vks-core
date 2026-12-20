@@ -53,7 +53,7 @@ its dependency versions; `go.work` is only for local development.
 - [accessrule](accessrule/README.md): bounded access structures and minimal quorums.
 - [protocol](protocol/README.md): typed protocol vocabulary and format mappings.
 - [keyprofile](keyprofile/README.md): suite-specific key and signature validation.
-- [support](support/README.md): release versions, minor lines, capability names, and the signed support policy and refusal.
+- [support](support/README.md): release versions, capabilities, the signed support policy and the signed refusal.
 - [envelope](envelope/README.md): authenticated, encrypted MPC messages.
 - [secp256k1](secp256k1/README.md): strict DER, low-S validation and parity recovery.
 - [chain](chain/README.md): explicit family composition and signing plans.
@@ -73,6 +73,11 @@ exact-byte preservation and version boundaries. Other current decisions cover
 [transport boundaries](docs/adr/006-hub-signer-protocol.md),
 [secp256k1 behavior](docs/adr/007-secp256k1-implementation.md) and
 [offline certificate verification](docs/adr/008-vault-account-model.md).
+
+Each signed format has a list of supported layouts. A decoder or `Verify`
+refuses any other layout. Today the hello bodies are layout 2 and every other
+format is layout 1. A format gains a second layout as a separate file with its
+own vectors, and that file is removed when the layout stops being supported.
 
 Every produced artifact needs a reproducible vector. Owning tests compare exact
 bytes, hashes and signatures; `vectors` checks root catalog coverage in both
