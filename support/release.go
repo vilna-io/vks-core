@@ -12,6 +12,7 @@ const MaxReleaseNumber = 999999
 const (
 	maxReleaseDigits = 6
 	releaseParts     = 3
+	maxReleaseLen    = releaseParts*maxReleaseDigits + releaseParts - 1
 )
 
 // Release is a software release version. On the wire it is
@@ -27,8 +28,12 @@ type Line struct {
 
 // ParseRelease parses MAJOR.MINOR.PATCH written in decimal without leading
 // zeros, a "v" prefix, surrounding space, or a pre-release or build suffix.
-// Each number is at most 999999.
+// Each number is at most 999999, so the longest accepted input is 20 bytes.
 func ParseRelease(s string) (Release, error) {
+	if len(s) > maxReleaseLen {
+		return Release{}, fmt.Errorf("%w: release is %d bytes, longer than %d", ErrInvalid, len(s), maxReleaseLen)
+	}
+
 	parts := strings.Split(s, ".")
 	if len(parts) != releaseParts {
 		return Release{}, fmt.Errorf("%w: release %q must be MAJOR.MINOR.PATCH", ErrInvalid, s)

@@ -214,7 +214,7 @@ func TestSignerHelloBodyRefusesMalformedAnnouncements(t *testing.T) {
 	require.ErrorIs(t, err, artifacts.ErrInvalid)
 }
 
-func TestHelloBodiesRefuseLayout1(t *testing.T) {
+func TestHelloBodiesRefuseUnsupportedLayouts(t *testing.T) {
 	t.Parallel()
 
 	pub, priv := testKeypair(t)
@@ -228,6 +228,27 @@ func TestHelloBodiesRefuseLayout1(t *testing.T) {
 	require.NoError(t, err)
 	hubHello.Version = 1
 	require.ErrorIs(t, hubHello.Verify(pub), artifacts.ErrUnsupported)
+
+	signerHello.Version = 3
+	require.ErrorIs(t, signerHello.Verify(pub), artifacts.ErrUnsupported)
+
+	hubHello.Version = 3
+	require.ErrorIs(t, hubHello.Verify(pub), artifacts.ErrUnsupported)
+}
+
+func TestSignerHelloBodyAcceptsMaxCapabilities(t *testing.T) {
+	t.Parallel()
+
+	pub, priv := testKeypair(t)
+
+	atLimit := make([]support.Capability, 0, support.MaxCapabilities)
+	for i := range support.MaxCapabilities {
+		atLimit = append(atLimit, support.Capability(fmt.Sprintf("cap.n%02d.v1", i)))
+	}
+
+	hello, err := newTestSignerHello(t, priv, testSignerRelease(), atLimit)
+	require.NoError(t, err)
+	require.NoError(t, hello.Verify(pub))
 }
 
 func TestHelloBodiesRefuseProtocolV1(t *testing.T) {

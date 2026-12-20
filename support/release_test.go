@@ -1,6 +1,7 @@
 package support_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,11 @@ func TestParseRelease(t *testing.T) {
 	rejected := []string{
 		"", "v0.1.0", "0.1", "0.1.0.0", "01.2.3", "0.1.0-rc1", "0.1.0+b",
 		"1000000.0.0", " 0.1.0", "0.-1.0",
+		strings.Repeat("1", 21), "999999.999999.9999990", // longer than 20 bytes
+		"١.0.0",   // non-ASCII digit
+		"+1.0.0",  // sign
+		"1_0.0.0", // underscore
+		"1.0.0\n", // trailing newline
 	}
 	for _, in := range rejected {
 		_, err := support.ParseRelease(in)

@@ -282,10 +282,10 @@ func decodeHeaderVersions(dec *canonical.Decoder, h *Header) error {
 	h.ProtocolVersion = protocol.SignerProtocolVersion(protocolVersion)
 	if !protocol.SupportsSignerProtocol(h.ProtocolVersion) {
 		return fmt.Errorf(
-			"%w: signer protocol version %d, want %d",
+			"%w: signer protocol version %d, supported versions %v",
 			ErrUnsupportedVersion,
 			h.ProtocolVersion,
-			protocol.SignerProtocolV2,
+			protocol.SignerProtocolVersions(),
 		)
 	}
 

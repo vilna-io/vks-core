@@ -176,6 +176,9 @@ func TestDecodePolicyRefusesAnotherVersion(t *testing.T) {
 	// not looked at.
 	_, err = support.DecodePolicy(canonical.New().Uint64(support.PolicyVersion + 1).Finish())
 	require.ErrorIs(t, err, support.ErrUnsupported)
+
+	_, err = support.DecodePolicy(canonical.New().Uint64(0).Finish())
+	require.ErrorIs(t, err, support.ErrUnsupported)
 }
 
 func TestDecodePolicyRefusesMalformedBytes(t *testing.T) {

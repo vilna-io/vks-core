@@ -36,7 +36,8 @@ const (
 
 // Reason names why a release is refused, or why an admitted release must
 // update. The vocabulary is open: a receiver may meet a reason this build does
-// not name. On the wire a reason is valid UTF-8 of at most MaxReasonBytes.
+// not name. The constructors refuse a reason longer than MaxReasonBytes or
+// that is not valid UTF-8; Verify does not re-check it.
 type Reason string
 
 // The reasons. A refusing Verdict carries ReasonLineUnknown,
@@ -50,7 +51,8 @@ const (
 	ReasonPatchRequired Reason = "patch_required"
 )
 
-// Status is what an admitted signer is told. Reason is ReasonPatchRequired,
+// Status is what an admitted signer is told, as Evaluate produces it; a status
+// received from a peer may carry any reason. Reason is ReasonPatchRequired,
 // with UpdateRequired set, while a mandatory patch is pending, and ReasonNone
 // otherwise: a line that only has a deadline sets SupportedUntilUnixMs and
 // Detail but no reason.
@@ -60,7 +62,7 @@ type Status struct {
 	SupportedUntilUnixMs int64   // 0: no deadline
 	UpdateRequired       bool    // a mandatory patch is pending
 	Reason               Reason
-	Detail               string // the line's policy text, at most 256 bytes
+	Detail               string // the line's policy text, at most 256 bytes; empty when there is neither a deadline nor a pending patch
 }
 
 // PolicyLine is the support of one minor line.
