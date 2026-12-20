@@ -86,6 +86,13 @@ names. A refusal has no decoder: both sides rebuild it from transport fields.
 equals the one the caller sent (`ErrInvalid` otherwise), then the signature, so
 a refusal for another connection attempt does not verify.
 
+A hub whose key sits behind a signing function builds a `Refusal` without
+`NewRefusal`: it fills in the struct, calls `Validate`, signs `Canonical()`
+under `canonical.DomainSupportRefusal` and sets `IdentitySignature`.
+`Validate` applies the constructor's rules and returns `ErrUnsupported` or
+`ErrInvalid`; a receiver may call it before `Verify`, which does not check
+content.
+
 The vectors `testdata/vectors/support_policy.json` and
 `testdata/vectors/support_refusal.json` fix both encodings and signatures.
 

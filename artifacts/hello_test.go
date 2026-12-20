@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/vilna-io/vks-core/artifacts"
+	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/identity"
 	"github.com/vilna-io/vks-core/protocol"
 	"github.com/vilna-io/vks-core/support"
@@ -53,6 +54,58 @@ func newTestHubHello(
 	return artifacts.NewHubHelloBody(
 		priv, testUUID(t, 2), testUUID(t, 1), hubPub, []byte("nonce-fedcba9876543210"), demoCreatedAtUnixMs,
 		testHubRelease(), status)
+}
+
+// handBuiltSignerHello is the body newTestSignerHello builds, filled in
+// without the constructor and left unsigned.
+func handBuiltSignerHello(
+	t *testing.T, release support.Release, capabilities []support.Capability,
+) *artifacts.SignerHelloBody {
+	t.Helper()
+
+	return &artifacts.SignerHelloBody{
+		Version:           artifacts.SignerHelloBodyVersion,
+		ProtocolVersion:   protocol.SignerProtocolV2,
+		SignerID:          testUUID(t, 1),
+		HubID:             testUUID(t, 2),
+		HubNonce:          []byte("nonce-0123456789abcdef"),
+		SessionGeneration: 7,
+		SentAtUnixMs:      demoCreatedAtUnixMs,
+		Release:           release,
+		Capabilities:      capabilities,
+		IdentitySignature: nil,
+	}
+}
+
+// handBuiltHubHello is the body newTestHubHello builds, filled in without
+// the constructor and left unsigned.
+func handBuiltHubHello(
+	t *testing.T, hubPub identity.PublicKey, hubRelease support.Release, status support.Status,
+) *artifacts.HubHelloBody {
+	t.Helper()
+
+	return &artifacts.HubHelloBody{
+		Version:              artifacts.HubHelloBodyVersion,
+		ProtocolVersion:      protocol.SignerProtocolV2,
+		HubID:                testUUID(t, 2),
+		SignerID:             testUUID(t, 1),
+		HubIdentityPublicKey: hubPub,
+		Nonce:                []byte("nonce-fedcba9876543210"),
+		SentAtUnixMs:         demoCreatedAtUnixMs,
+		HubRelease:           hubRelease,
+		Support:              status,
+		IdentitySignature:    nil,
+	}
+}
+
+// signerFunc stands for a signer that holds its key elsewhere: it signs a
+// domain-separated message and never hands out the private key.
+type signerFunc func(domain canonical.Domain, message []byte) ([]byte, error)
+
+func externalSigner(priv identity.PrivateKey) signerFunc {
+	return func(domain canonical.Domain, message []byte) ([]byte, error) {
+		return identity.Sign(priv, domain, message)
+	}
 }
 
 func TestSignerHelloBodyRoundTripsAndVerifies(t *testing.T) {
@@ -208,10 +261,49 @@ func TestSignerHelloBodyRefusesMalformedAnnouncements(t *testing.T) {
 	for name, capabilities := range refused {
 		_, err := newTestSignerHello(t, priv, testSignerRelease(), capabilities)
 		require.ErrorIs(t, err, artifacts.ErrInvalid, name)
+
+		hand := handBuiltSignerHello(t, testSignerRelease(), capabilities)
+		require.ErrorIs(t, hand.Validate(), artifacts.ErrInvalid, name)
 	}
 
-	_, err := newTestSignerHello(t, priv, support.Release{Major: support.MaxReleaseNumber + 1}, testCapabilities())
+	badRelease := support.Release{Major: support.MaxReleaseNumber + 1}
+	_, err := newTestSignerHello(t, priv, badRelease, testCapabilities())
 	require.ErrorIs(t, err, artifacts.ErrInvalid)
+	require.ErrorIs(t, handBuiltSignerHello(t, badRelease, testCapabilities()).Validate(), artifacts.ErrInvalid)
+
+	require.NoError(t, handBuiltSignerHello(t, testSignerRelease(), testCapabilities()).Validate())
+	require.NoError(t, handBuiltSignerHello(t, testSignerRelease(), nil).Validate())
+}
+
+// TestHelloBodiesValidateRefusesUnsupportedLayouts: a hand-built body that
+// declares a layout or protocol this build does not support fails Validate
+// with the same class Verify returns.
+func TestHelloBodiesValidateRefusesUnsupportedLayouts(t *testing.T) {
+	t.Parallel()
+
+	hubPub, _ := testKeypair(t)
+
+	unsupported := map[string]struct {
+		version         uint64
+		protocolVersion protocol.SignerProtocolVersion
+	}{
+		"layout 1":   {1, protocol.SignerProtocolV2},
+		"layout 3":   {3, protocol.SignerProtocolV2},
+		"protocol 1": {2, protocol.SignerProtocolV1}, //nolint:staticcheck // proves the refused protocol is refused
+		"protocol 3": {2, protocol.SignerProtocolV2 + 1},
+	}
+
+	for name, tc := range unsupported {
+		signerHello := handBuiltSignerHello(t, testSignerRelease(), testCapabilities())
+		signerHello.Version = tc.version
+		signerHello.ProtocolVersion = tc.protocolVersion
+		require.ErrorIs(t, signerHello.Validate(), artifacts.ErrUnsupported, name)
+
+		hubHello := handBuiltHubHello(t, hubPub, testHubRelease(), testStatus())
+		hubHello.Version = tc.version
+		hubHello.ProtocolVersion = tc.protocolVersion
+		require.ErrorIs(t, hubHello.Validate(), artifacts.ErrUnsupported, name)
+	}
 }
 
 func TestHelloBodiesRefuseUnsupportedLayouts(t *testing.T) {
@@ -358,6 +450,9 @@ func TestHubHelloBodyRefusesMalformedSupport(t *testing.T) {
 		malform(&status)
 		_, err := newTestHubHello(t, priv, pub, status)
 		require.ErrorIs(t, err, artifacts.ErrInvalid, name)
+
+		hand := handBuiltHubHello(t, pub, testHubRelease(), status)
+		require.ErrorIs(t, hand.Validate(), artifacts.ErrInvalid, name)
 	}
 
 	longest := testStatus()
@@ -365,11 +460,14 @@ func TestHubHelloBodyRefusesMalformedSupport(t *testing.T) {
 	longest.Reason = support.Reason(strings.Repeat("x", support.MaxReasonBytes))
 	_, err := newTestHubHello(t, priv, pub, longest)
 	require.NoError(t, err)
+	require.NoError(t, handBuiltHubHello(t, pub, testHubRelease(), longest).Validate())
 
+	badRelease := support.Release{Major: support.MaxReleaseNumber + 1}
 	_, err = artifacts.NewHubHelloBody(
 		priv, testUUID(t, 2), testUUID(t, 1), pub, []byte("nonce-fedcba9876543210"), demoCreatedAtUnixMs,
-		support.Release{Major: support.MaxReleaseNumber + 1}, testStatus())
+		badRelease, testStatus())
 	require.ErrorIs(t, err, artifacts.ErrInvalid)
+	require.ErrorIs(t, handBuiltHubHello(t, pub, badRelease, testStatus()).Validate(), artifacts.ErrInvalid)
 }
 
 // helloVectorFile mirrors testdata/vectors/hello.json.
@@ -502,6 +600,86 @@ func TestHubHelloBodyVectorFileReproducesTheEncoding(t *testing.T) {
 	require.Equal(t, rec.CanonicalHex, hex.EncodeToString(got.Canonical()))
 	require.Equal(t, rec.SignatureHex, hex.EncodeToString(got.IdentitySignature))
 	require.NoError(t, got.Verify(pub))
+}
+
+// TestSignerHelloBodyExternalSignerReproducesTheVector: a body filled in
+// by hand, validated and signed through a signing function reproduces the
+// constructor's bytes and verifies.
+func TestSignerHelloBodyExternalSignerReproducesTheVector(t *testing.T) {
+	t.Parallel()
+
+	rec := readHelloVector(t).SignerHello
+	pub, priv := keypairFromSeed(t, mustSeedByte(t, rec.SeedHex))
+	sign := externalSigner(priv)
+
+	capabilities := make([]support.Capability, len(rec.Capabilities))
+	for i, name := range rec.Capabilities {
+		capabilities[i] = support.Capability(name)
+	}
+
+	body := &artifacts.SignerHelloBody{
+		Version:           rec.Version,
+		ProtocolVersion:   protocol.SignerProtocolVersion(rec.ProtocolVersion),
+		SignerID:          parseOptionalUUID(t, rec.SignerID),
+		HubID:             parseOptionalUUID(t, rec.HubID),
+		HubNonce:          mustDecodeHex(t, rec.HubNonceHex),
+		SessionGeneration: rec.SessionGeneration,
+		SentAtUnixMs:      rec.SentAtUnixMs,
+		Release:           mustParseRelease(t, rec.Release),
+		Capabilities:      capabilities,
+		IdentitySignature: nil,
+	}
+	require.NoError(t, body.Validate())
+
+	sig, err := sign(canonical.DomainSignerHello, body.Canonical())
+	require.NoError(t, err)
+
+	body.IdentitySignature = sig
+
+	require.Equal(t, rec.CanonicalHex, hex.EncodeToString(body.Canonical()))
+	require.Equal(t, rec.SignatureHex, hex.EncodeToString(body.IdentitySignature))
+	require.NoError(t, body.Verify(pub))
+}
+
+// TestHubHelloBodyExternalSignerReproducesTheVector: a body filled in by
+// hand, validated and signed through a signing function reproduces the
+// constructor's bytes and verifies.
+func TestHubHelloBodyExternalSignerReproducesTheVector(t *testing.T) {
+	t.Parallel()
+
+	rec := readHelloVector(t).HubHello
+	pub, priv := keypairFromSeed(t, mustSeedByte(t, rec.SeedHex))
+	sign := externalSigner(priv)
+
+	body := &artifacts.HubHelloBody{
+		Version:              rec.Version,
+		ProtocolVersion:      protocol.SignerProtocolVersion(rec.ProtocolVersion),
+		HubID:                parseOptionalUUID(t, rec.HubID),
+		SignerID:             parseOptionalUUID(t, rec.SignerID),
+		HubIdentityPublicKey: mustDecodeHex(t, rec.HubIdentityPublicKeyHex),
+		Nonce:                mustDecodeHex(t, rec.NonceHex),
+		SentAtUnixMs:         rec.SentAtUnixMs,
+		HubRelease:           mustParseRelease(t, rec.HubRelease),
+		Support: support.Status{
+			State:                support.State(rec.State),
+			LatestRelease:        mustParseRelease(t, rec.LatestRelease),
+			SupportedUntilUnixMs: rec.SupportedUntilUnixMs,
+			UpdateRequired:       rec.UpdateRequired,
+			Reason:               support.Reason(rec.Reason),
+			Detail:               rec.Detail,
+		},
+		IdentitySignature: nil,
+	}
+	require.NoError(t, body.Validate())
+
+	sig, err := sign(canonical.DomainHubHello, body.Canonical())
+	require.NoError(t, err)
+
+	body.IdentitySignature = sig
+
+	require.Equal(t, rec.CanonicalHex, hex.EncodeToString(body.Canonical()))
+	require.Equal(t, rec.SignatureHex, hex.EncodeToString(body.IdentitySignature))
+	require.NoError(t, body.Verify(pub))
 }
 
 func readHelloVector(t *testing.T) helloVectorFile {

@@ -44,39 +44,6 @@ type Refusal struct {
 func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce []byte,
 	minimum Release, reason Reason, detail string, sentAtUnixMs int64,
 ) (*Refusal, error) {
-	if len(helloNonce) != helloNonceSize {
-		return nil, fmt.Errorf("%w: hello nonce has %d bytes, want %d", ErrInvalid, len(helloNonce), helloNonceSize)
-	}
-
-	if reason == ReasonNone {
-		return nil, fmt.Errorf("%w: a refusal needs a reason", ErrInvalid)
-	}
-
-	if len(reason) > MaxReasonBytes {
-		return nil, fmt.Errorf("%w: refusal reason is longer than %d bytes", ErrInvalid, MaxReasonBytes)
-	}
-
-	if !utf8.ValidString(string(reason)) {
-		return nil, fmt.Errorf("%w: refusal reason is not valid UTF-8", ErrInvalid)
-	}
-
-	if minimum == (Release{Major: 0, Minor: 0, Patch: 0}) {
-		return nil, fmt.Errorf("%w: refusal minimum release is 0.0.0", ErrInvalid)
-	}
-
-	err := minimum.Validate()
-	if err != nil {
-		return nil, fmt.Errorf("refusal minimum release: %w", err)
-	}
-
-	if len(detail) > MaxDetailBytes {
-		return nil, fmt.Errorf("%w: refusal detail is longer than %d bytes", ErrInvalid, MaxDetailBytes)
-	}
-
-	if !utf8.ValidString(detail) {
-		return nil, fmt.Errorf("%w: refusal detail is not valid UTF-8", ErrInvalid)
-	}
-
 	refusal := &Refusal{
 		Version:           RefusalVersion,
 		HubID:             hubID,
@@ -89,6 +56,11 @@ func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce 
 		IdentitySignature: nil,
 	}
 
+	err := refusal.Validate()
+	if err != nil {
+		return nil, err
+	}
+
 	sig, err := identity.Sign(priv, canonical.DomainSupportRefusal, refusal.Canonical())
 	if err != nil {
 		return nil, fmt.Errorf("%w: signing refusal: %w", ErrInvalid, err)
@@ -97,6 +69,58 @@ func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce 
 	refusal.IdentitySignature = sig
 
 	return refusal, nil
+}
+
+// Validate checks r's version and content, but not its signature or which
+// hello it answers. It returns ErrUnsupported for a version other than
+// RefusalVersion, and ErrInvalid for the content NewRefusal refuses: a hello
+// nonce that is not 32 bytes; ReasonNone, a reason longer than MaxReasonBytes
+// or not valid UTF-8; a minimum release that is the zero release or fails
+// Validate; and a detail longer than MaxDetailBytes or not valid UTF-8. A
+// caller that fills in the refusal without NewRefusal, for example because its
+// key sits behind a signing function, calls Validate before signing
+// Canonical() under canonical.DomainSupportRefusal. A receiver that rebuilds
+// the refusal from transport fields may call it before Verify to refuse
+// malformed content with ErrInvalid instead of a signature failure.
+func (r *Refusal) Validate() error {
+	if r.Version != RefusalVersion {
+		return fmt.Errorf("%w: refusal version %d, want %d", ErrUnsupported, r.Version, RefusalVersion)
+	}
+
+	if len(r.HelloNonce) != helloNonceSize {
+		return fmt.Errorf("%w: hello nonce has %d bytes, want %d", ErrInvalid, len(r.HelloNonce), helloNonceSize)
+	}
+
+	if r.Reason == ReasonNone {
+		return fmt.Errorf("%w: a refusal needs a reason", ErrInvalid)
+	}
+
+	if len(r.Reason) > MaxReasonBytes {
+		return fmt.Errorf("%w: refusal reason is longer than %d bytes", ErrInvalid, MaxReasonBytes)
+	}
+
+	if !utf8.ValidString(string(r.Reason)) {
+		return fmt.Errorf("%w: refusal reason is not valid UTF-8", ErrInvalid)
+	}
+
+	if r.MinimumRelease == (Release{Major: 0, Minor: 0, Patch: 0}) {
+		return fmt.Errorf("%w: refusal minimum release is 0.0.0", ErrInvalid)
+	}
+
+	err := r.MinimumRelease.Validate()
+	if err != nil {
+		return fmt.Errorf("refusal minimum release: %w", err)
+	}
+
+	if len(r.Detail) > MaxDetailBytes {
+		return fmt.Errorf("%w: refusal detail is longer than %d bytes", ErrInvalid, MaxDetailBytes)
+	}
+
+	if !utf8.ValidString(r.Detail) {
+		return fmt.Errorf("%w: refusal detail is not valid UTF-8", ErrInvalid)
+	}
+
+	return nil
 }
 
 // Canonical returns r's canonical encoding in declaration order, excluding
@@ -117,7 +141,8 @@ func (r *Refusal) Canonical() []byte {
 
 // Verify checks, in order, the refusal version, that r answers the hello
 // whose nonce is expectedHelloNonce, and r.IdentitySignature against
-// r.Canonical() under pub.
+// r.Canonical() under pub. It does not check the field contents; Validate
+// does.
 func (r *Refusal) Verify(pub identity.PublicKey, expectedHelloNonce []byte) error {
 	if r.Version != RefusalVersion {
 		return fmt.Errorf("%w: refusal version %d, want %d", ErrUnsupported, r.Version, RefusalVersion)
