@@ -66,11 +66,18 @@ func TestPolicyValidateAcceptsFixture(t *testing.T) {
 	for i := range maxLines.Lines {
 		maxLines.Lines[i] = support.PolicyLine{
 			Line:                 support.Line{Major: 1, Minor: uint64(i)},
+			ReleasedAtUnixMs:     baseMs,
 			SupportedUntilUnixMs: baseMs,
 		}
 	}
 	maxLines.Lines[len(maxLines.Lines)-1].SupportedUntilUnixMs = 0
 	require.NoError(t, maxLines.Validate())
+
+	atBound := fixturePolicy()
+	atBound.Lines[1].Line = support.Line{Major: support.MaxReleaseNumber, Minor: support.MaxReleaseNumber}
+	atBound.Lines[1].LatestPatch = support.MaxReleaseNumber
+	atBound.Lines[1].MinimumPatch = support.MaxReleaseNumber
+	require.NoError(t, atBound.Validate())
 
 	longDetail := fixturePolicy()
 	longDetail.Lines[1].Detail = strings.Repeat("x", support.MaxDetailBytes)
@@ -107,6 +114,7 @@ func policyShapeRefusals() map[string]func(p *support.Policy) {
 			for i := range p.Lines {
 				p.Lines[i] = support.PolicyLine{
 					Line:                 support.Line{Major: 1, Minor: uint64(i)},
+					ReleasedAtUnixMs:     baseMs,
 					SupportedUntilUnixMs: baseMs,
 				}
 			}
@@ -128,14 +136,34 @@ func policyShapeRefusals() map[string]func(p *support.Policy) {
 		"detail over 256 bytes": func(p *support.Policy) {
 			p.Lines[0].Detail = strings.Repeat("x", support.MaxDetailBytes+1)
 		},
+		"major above the wire bound": func(p *support.Policy) {
+			p.Lines[1].Line.Major = support.MaxReleaseNumber + 1
+		},
+		"minor above the wire bound": func(p *support.Policy) {
+			p.Lines[1].Line.Minor = support.MaxReleaseNumber + 1
+		},
+		"latest patch above the wire bound": func(p *support.Policy) {
+			p.Lines[1].LatestPatch = support.MaxReleaseNumber + 1
+		},
+		"minimum patch above the wire bound": func(p *support.Policy) {
+			p.Lines[1].LatestPatch = support.MaxReleaseNumber + 1
+			p.Lines[1].MinimumPatch = support.MaxReleaseNumber + 1
+		},
+		"zero issue time":             func(p *support.Policy) { p.IssuedAtUnixMs = 0 },
+		"negative issue time":         func(p *support.Policy) { p.IssuedAtUnixMs = -1 },
+		"zero release time":           func(p *support.Policy) { p.Lines[0].ReleasedAtUnixMs = 0 },
+		"negative release time":       func(p *support.Policy) { p.Lines[1].ReleasedAtUnixMs = -1 },
+		"negative deadline":           func(p *support.Policy) { p.Lines[0].SupportedUntilUnixMs = -1 },
+		"minimum patch without start": func(p *support.Policy) { p.Lines[1].MinimumPatchFromUnixMs = 0 },
+		"minimum patch with negative start": func(p *support.Policy) {
+			p.Lines[1].MinimumPatchFromUnixMs = -1
+		},
+		"start without minimum patch": func(p *support.Policy) { p.Lines[0].MinimumPatchFromUnixMs = baseMs },
 	}
 }
 
 func TestPolicyEvaluate(t *testing.T) {
 	t.Parallel()
-
-	p := fixturePolicy()
-	require.NoError(t, p.Validate())
 
 	latest := release(t, "0.10.3")
 
@@ -143,6 +171,7 @@ func TestPolicyEvaluate(t *testing.T) {
 		name    string
 		release string
 		now     int64
+		policy  func(p *support.Policy) // changes to the fixture, if any
 		want    support.Verdict
 	}{
 		{
@@ -172,6 +201,47 @@ func TestPolicyEvaluate(t *testing.T) {
 				Reason:         support.ReasonLineExpired,
 				Detail:         "0.9 reaches end of support",
 			},
+		},
+		{
+			name:    "rule 3: expired line wins over a missing mandatory patch",
+			release: "0.9.0",
+			now:     baseMs + 20*day,
+			policy: func(p *support.Policy) {
+				p.Lines[0].LatestPatch = 1
+				p.Lines[0].MinimumPatch = 1
+				p.Lines[0].MinimumPatchFromUnixMs = baseMs + 5*day
+			},
+			want: support.Verdict{
+				MinimumRelease: release(t, "0.10.2"),
+				Reason:         support.ReasonLineExpired,
+				Detail:         "0.9 reaches end of support",
+			},
+		},
+		{
+			name:    "rule 2: line between two policy lines",
+			release: "1.0.0",
+			now:     baseMs + 19*day,
+			policy: func(p *support.Policy) {
+				p.Lines[1].SupportedUntilUnixMs = baseMs + 40*day
+				p.Lines = append(p.Lines, support.PolicyLine{
+					Line:             support.Line{Major: 1, Minor: 1},
+					LatestPatch:      4,
+					ReleasedAtUnixMs: baseMs + 18*day,
+				})
+			},
+			want: support.Verdict{
+				MinimumRelease: release(t, "1.1.0"),
+				Reason:         support.ReasonLineUnknown,
+			},
+		},
+		{
+			name:    "rule 5: patch newer than the policy knows",
+			release: "0.10.5",
+			now:     baseMs + 19*day,
+			want: support.Verdict{Admitted: true, Status: support.Status{
+				State:         support.StateSupported,
+				LatestRelease: release(t, "0.10.5"),
+			}},
 		},
 		{
 			name:    "rule 3: one millisecond before the deadline",
@@ -257,7 +327,12 @@ func TestPolicyEvaluate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			require.Equal(t, tc.want, p.Evaluate(release(t, tc.release), tc.now))
+			policy := fixturePolicy()
+			if tc.policy != nil {
+				tc.policy(policy)
+			}
+			require.NoError(t, policy.Validate())
+			require.Equal(t, tc.want, policy.Evaluate(release(t, tc.release), tc.now))
 		})
 	}
 }
@@ -271,18 +346,23 @@ func TestPolicyEvaluatePendingPatchBeforeLineDeadline(t *testing.T) {
 	p.Lines[0].MinimumPatchFromUnixMs = baseMs + 5*day
 	require.NoError(t, p.Validate())
 
-	got := p.Evaluate(release(t, "0.9.0"), baseMs+4*day)
-	require.True(t, got.Admitted)
-	require.Equal(t, baseMs+5*day, got.Status.SupportedUntilUnixMs, "the earlier of patch and line deadline")
-	require.True(t, got.Status.UpdateRequired)
-	require.Equal(t, support.ReasonPatchRequired, got.Status.Reason)
+	pending := func(until int64) support.Verdict {
+		return support.Verdict{Admitted: true, Status: support.Status{
+			State:                support.StateUpdateAvailable,
+			LatestRelease:        release(t, "0.10.3"),
+			SupportedUntilUnixMs: until,
+			UpdateRequired:       true,
+			Reason:               support.ReasonPatchRequired,
+			Detail:               "0.9 reaches end of support",
+		}}
+	}
 
+	// The patch is enforced before the line expires.
+	require.Equal(t, pending(baseMs+5*day), p.Evaluate(release(t, "0.9.0"), baseMs+4*day))
+
+	// The line expires before the patch is enforced.
 	p.Lines[0].MinimumPatchFromUnixMs = baseMs + 25*day
-	got = p.Evaluate(release(t, "0.9.0"), baseMs+4*day)
-	require.True(t, got.Admitted)
-	require.Equal(t, baseMs+20*day, got.Status.SupportedUntilUnixMs, "the line deadline comes first")
-	require.True(t, got.Status.UpdateRequired)
-	require.Equal(t, support.ReasonPatchRequired, got.Status.Reason)
+	require.Equal(t, pending(baseMs+20*day), p.Evaluate(release(t, "0.9.0"), baseMs+4*day))
 }
 
 func TestPolicyEvaluateMinimumRelease(t *testing.T) {
@@ -291,15 +371,15 @@ func TestPolicyEvaluateMinimumRelease(t *testing.T) {
 	p := fixturePolicy()
 
 	// Before the 0.10 patch is enforced the oldest acceptable release is 0.9.0.
-	got := p.Evaluate(release(t, "0.8.5"), baseMs+14*day)
-	require.False(t, got.Admitted)
-	require.Equal(t, release(t, "0.9.0"), got.MinimumRelease)
+	require.Equal(t,
+		support.Verdict{MinimumRelease: release(t, "0.9.0"), Reason: support.ReasonLineUnknown},
+		p.Evaluate(release(t, "0.8.5"), baseMs+14*day))
 
 	// Once 0.9 expires but before the 0.10 patch is enforced it is 0.10.0.
 	p.Lines[1].MinimumPatchFromUnixMs = baseMs + 25*day
-	got = p.Evaluate(release(t, "0.8.5"), baseMs+20*day)
-	require.False(t, got.Admitted)
-	require.Equal(t, release(t, "0.10.0"), got.MinimumRelease)
+	require.Equal(t,
+		support.Verdict{MinimumRelease: release(t, "0.10.0"), Reason: support.ReasonLineUnknown},
+		p.Evaluate(release(t, "0.8.5"), baseMs+20*day))
 }
 
 func TestPolicyEvaluateMinimumReleaseNeverOlderLine(t *testing.T) {

@@ -72,3 +72,19 @@ func TestLine(t *testing.T) {
 	require.Equal(t, 1, support.Line{Major: 1, Minor: 0}.Compare(support.Line{Major: 0, Minor: 99}))
 	require.Equal(t, 0, support.Line{Major: 1, Minor: 2}.Compare(support.Line{Major: 1, Minor: 2}))
 }
+
+func TestReleaseValidate(t *testing.T) {
+	t.Parallel()
+
+	const bound = support.MaxReleaseNumber
+
+	require.NoError(t, support.Release{Major: bound, Minor: bound, Patch: bound}.Validate())
+
+	for _, r := range []support.Release{
+		{Major: bound + 1, Minor: 0, Patch: 0},
+		{Major: 0, Minor: bound + 1, Patch: 0},
+		{Major: 0, Minor: 0, Patch: bound + 1},
+	} {
+		require.ErrorIs(t, r.Validate(), support.ErrInvalid, "%s", r)
+	}
+}

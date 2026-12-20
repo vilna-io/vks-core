@@ -35,7 +35,8 @@ type Refusal struct {
 
 // NewRefusal builds a refusal at RefusalVersion and signs its canonical
 // bytes under canonical.DomainSupportRefusal. It refuses a hello nonce that
-// is not 32 bytes, ReasonNone, and a detail longer than MaxDetailBytes. The
+// is not 32 bytes, ReasonNone, a minimum release that fails Validate, and a
+// detail longer than MaxDetailBytes. The
 // refusal holds its own copy of helloNonce.
 func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce []byte,
 	minimum Release, reason Reason, detail string, sentAtUnixMs int64,
@@ -46,6 +47,11 @@ func NewRefusal(priv identity.PrivateKey, hubID, signerID uuid.UUID, helloNonce 
 
 	if reason == ReasonNone {
 		return nil, fmt.Errorf("%w: a refusal needs a reason", ErrInvalid)
+	}
+
+	err := minimum.Validate()
+	if err != nil {
+		return nil, fmt.Errorf("refusal minimum release: %w", err)
 	}
 
 	if len(detail) > MaxDetailBytes {

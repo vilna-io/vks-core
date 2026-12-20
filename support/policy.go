@@ -45,7 +45,7 @@ const (
 // Status is what an admitted signer is told.
 type Status struct {
 	State                State
-	LatestRelease        Release // newest release the policy knows
+	LatestRelease        Release // newest release the policy knows, or the evaluated one if newer
 	SupportedUntilUnixMs int64   // 0: no deadline
 	UpdateRequired       bool    // a mandatory patch is pending or in force
 	Reason               Reason
@@ -94,6 +94,10 @@ func (p *Policy) Validate() error {
 
 	if p.HubID == uuid.Nil {
 		return fmt.Errorf("%w: policy has no hub id", ErrInvalid)
+	}
+
+	if p.IssuedAtUnixMs <= 0 {
+		return fmt.Errorf("%w: policy issue time %d is not positive", ErrInvalid, p.IssuedAtUnixMs)
 	}
 
 	if len(p.Lines) == 0 {
@@ -177,6 +181,11 @@ func (p *Policy) validateLine(i int) error {
 
 // validate checks the fields of one line that do not depend on its place.
 func (l PolicyLine) validate() error {
+	if l.Line.Major > MaxReleaseNumber || l.Line.Minor > MaxReleaseNumber ||
+		l.LatestPatch > MaxReleaseNumber || l.MinimumPatch > MaxReleaseNumber {
+		return fmt.Errorf("%w: policy line %s has a number above %d", ErrInvalid, l.Line, MaxReleaseNumber)
+	}
+
 	if l.MinimumPatch > l.LatestPatch {
 		return fmt.Errorf("%w: policy line %s: minimum patch %d is above latest patch %d",
 			ErrInvalid, l.Line, l.MinimumPatch, l.LatestPatch)
@@ -186,10 +195,34 @@ func (l PolicyLine) validate() error {
 		return fmt.Errorf("%w: policy line %s: detail is longer than %d bytes", ErrInvalid, l.Line, MaxDetailBytes)
 	}
 
+	return l.validateTimes()
+}
+
+// validateTimes refuses timestamps that mean nothing: a release time that
+// is not positive, a negative deadline, a minimum patch without the moment
+// it is enforced from, and that moment without a minimum patch.
+func (l PolicyLine) validateTimes() error {
+	if l.ReleasedAtUnixMs <= 0 {
+		return fmt.Errorf("%w: policy line %s: release time %d is not positive", ErrInvalid, l.Line, l.ReleasedAtUnixMs)
+	}
+
+	if l.SupportedUntilUnixMs < 0 {
+		return fmt.Errorf("%w: policy line %s: deadline %d is negative", ErrInvalid, l.Line, l.SupportedUntilUnixMs)
+	}
+
+	if l.MinimumPatch > 0 && l.MinimumPatchFromUnixMs <= 0 {
+		return fmt.Errorf("%w: policy line %s: minimum patch has no positive enforcement time", ErrInvalid, l.Line)
+	}
+
+	if l.MinimumPatch == 0 && l.MinimumPatchFromUnixMs != 0 {
+		return fmt.Errorf("%w: policy line %s: enforcement time without a minimum patch", ErrInvalid, l.Line)
+	}
+
 	return nil
 }
 
-// status is what an admitted release on line l is told.
+// status is what an admitted release on line l is told; latest is the
+// policy's newest release.
 func (l PolicyLine) status(release, latest Release) Status {
 	status := Status{
 		State:                StateSupported,
@@ -200,8 +233,12 @@ func (l PolicyLine) status(release, latest Release) Status {
 		Detail:               "",
 	}
 
+	// A signer may run a patch the policy does not know yet: the latest
+	// release it is told is never older than its own.
 	if latest.Compare(release) > 0 {
 		status.State = StateUpdateAvailable
+	} else {
+		status.LatestRelease = release
 	}
 
 	switch {

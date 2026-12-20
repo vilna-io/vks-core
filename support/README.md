@@ -8,7 +8,8 @@ software versions.
 
 `ParseRelease` accepts only `MAJOR.MINOR.PATCH` in decimal: no leading zeros,
 no `v` prefix, no pre-release or build suffix, no surrounding space, and each
-number at most 999999. `Release.String` returns the same form. `Release.Compare`
+number at most 999999 (`MaxReleaseNumber`). `Release.Validate` refuses a
+release built with a larger number. `Release.String` returns the same form. `Release.Compare`
 and `Line.Compare` return -1, 0 or 1. `Release.Line` drops the patch number;
 `Line.String` renders it as `MAJOR.MINOR`.
 
@@ -26,7 +27,10 @@ A `Policy` lists the minor lines a hub accepts, ascending and unique, at most
 64. Every line but the newest has a deadline (`SupportedUntilUnixMs`); a line
 may also name a `MinimumPatch` enforced from `MinimumPatchFromUnixMs`.
 `Validate` checks this shape and returns `ErrInvalid`; it does not check the
-signature.
+signature. It also refuses numbers above 999999 (`MaxReleaseNumber`, which has
+no wire form) in a line or its patches, an issue or release time that is not
+positive, a negative deadline, a minimum patch without a positive enforcement
+time, and an enforcement time without a minimum patch.
 
 `Evaluate(release, now)` applies these rules in order:
 
@@ -37,7 +41,7 @@ signature.
 4. A patch below the line's minimum is refused with `patch_required` once that
    minimum is enforced.
 5. Anything else is admitted. The status names the newest release the policy
-   knows, whether an update is available, and the earliest deadline the
+   knows (or the evaluated release when it is a newer patch), whether an update is available, and the earliest deadline the
    release faces: its line's deadline, or the moment a pending mandatory
    patch is enforced.
 
@@ -61,8 +65,8 @@ and then the signature; it does not run `Validate` again.
 
 `NewRefusal` signs a `Refusal` under `VKS_SUPPORT_REFUSAL_V1`. It names the
 refused signer hello by its 32-byte nonce, carries the minimum release as its
-`MAJOR.MINOR.PATCH` string, a reason other than `ReasonNone`, and a detail of
-at most 256 bytes. A refusal has no decoder: both sides rebuild it from
+`MAJOR.MINOR.PATCH` string (refused if it fails `Release.Validate`), a reason
+other than `ReasonNone`, and a detail of at most 256 bytes. A refusal has no decoder: both sides rebuild it from
 transport fields. `Verify(pub, expectedHelloNonce)` checks the version, then
 that the nonce equals the one the caller sent (`ErrInvalid` otherwise), then
 the signature, so a refusal for another connection attempt does not verify.

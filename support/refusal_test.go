@@ -155,6 +155,16 @@ func TestNewRefusalRefusesBadInputs(t *testing.T) {
 	_, err := support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
 		minimum, support.ReasonLineExpired, strings.Repeat("x", support.MaxDetailBytes), baseMs)
 	require.NoError(t, err)
+
+	for _, bad := range []support.Release{
+		{Major: support.MaxReleaseNumber + 1, Minor: 0, Patch: 0},
+		{Major: 0, Minor: support.MaxReleaseNumber + 1, Patch: 0},
+		{Major: 0, Minor: 10, Patch: support.MaxReleaseNumber + 1},
+	} {
+		_, err = support.NewRefusal(priv, refusalHubID(), refusalSignerID(), helloNonce(),
+			bad, support.ReasonPatchRequired, "", baseMs)
+		require.ErrorIs(t, err, support.ErrInvalid, "%s", bad)
+	}
 }
 
 // refusalVectorFile mirrors testdata/vectors/support_refusal.json.

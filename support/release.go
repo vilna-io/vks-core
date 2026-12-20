@@ -6,9 +6,10 @@ import (
 	"strings"
 )
 
-// maxReleaseNumber bounds each number of a release version.
+// MaxReleaseNumber bounds each number of a release version.
+const MaxReleaseNumber = 999999
+
 const (
-	maxReleaseNumber = 999999
 	maxReleaseDigits = 6
 	releaseParts     = 3
 )
@@ -40,7 +41,7 @@ func ParseRelease(s string) (Release, error) {
 		if !ok {
 			return Release{}, fmt.Errorf(
 				"%w: release %q: %q is not a decimal number from 0 to %d without leading zeros",
-				ErrInvalid, s, part, maxReleaseNumber)
+				ErrInvalid, s, part, MaxReleaseNumber)
 		}
 
 		numbers[i] = value
@@ -63,11 +64,21 @@ func parseNumber(part string) (uint64, bool) {
 	}
 
 	value, err := strconv.ParseUint(part, 10, 32)
-	if err != nil || value > maxReleaseNumber {
+	if err != nil || value > MaxReleaseNumber {
 		return 0, false
 	}
 
 	return value, true
+}
+
+// Validate refuses a release with a number above MaxReleaseNumber, which has
+// no wire form.
+func (r Release) Validate() error {
+	if r.Major > MaxReleaseNumber || r.Minor > MaxReleaseNumber || r.Patch > MaxReleaseNumber {
+		return fmt.Errorf("%w: release %s has a number above %d", ErrInvalid, r, MaxReleaseNumber)
+	}
+
+	return nil
 }
 
 // String returns the wire form MAJOR.MINOR.PATCH.
