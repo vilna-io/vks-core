@@ -90,7 +90,7 @@ func buildEnvelopeVector() ([]byte, error) {
 func demoEnvelopeHeader() envelope.Header {
 	return envelope.Header{
 		Version:             envelope.HeaderVersion,
-		ProtocolVersion:     protocol.SignerProtocolV1,
+		ProtocolVersion:     protocol.SignerProtocolV2,
 		MessageID:           mustParseUUID(demoEnvelopeMessageIDString),
 		AccountID:           mustParseUUID(demoAccountIDString),
 		AccountManifestHash: demoAccountManifest().Hash(),

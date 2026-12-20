@@ -66,11 +66,11 @@ func TestForEverySuite(t *testing.T) {
 		protocol.SuiteCBMPCEddsaMPACv1:   protocol.CurveEd25519,
 	}
 
-	//nolint:staticcheck // block C of plan 3A translates this to SuiteValues; drop it there with the alias
+	//nolint:staticcheck // covers the deprecated protocol.Suites alias of SuiteValues until the alias is removed
 	require.Len(t, want, len(protocol.Suites()),
 		"this test does not cover every declared suite")
 
-	//nolint:staticcheck // block C of plan 3A translates this to SuiteValues; drop it there with the alias
+	//nolint:staticcheck // covers the deprecated protocol.Suites alias of SuiteValues until the alias is removed
 	for _, suite := range protocol.Suites() {
 		profile, ok := keyprofile.For(suite)
 		require.True(t, ok, "suite %s has no key profile", suite)

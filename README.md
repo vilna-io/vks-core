@@ -53,6 +53,8 @@ its dependency versions; `go.work` is only for local development.
 - [accessrule](accessrule/README.md): bounded access structures and minimal quorums.
 - [protocol](protocol/README.md): typed protocol vocabulary and format mappings.
 - [keyprofile](keyprofile/README.md): suite-specific key and signature validation.
+- [support](support/README.md): release versions, capabilities, the signed
+  support policy and the signed refusal.
 - [envelope](envelope/README.md): authenticated, encrypted MPC messages.
 - [secp256k1](secp256k1/README.md): strict DER, low-S validation and parity recovery.
 - [chain](chain/README.md): explicit family composition and signing plans.
@@ -66,12 +68,18 @@ not Core. Core must not import a signing service or relay implementation.
 
 ## Security contracts
 
-The [canonical artifact decision](docs/adr/003-canonical-artifacts.md) defines
-exact-byte preservation and version boundaries. Other current decisions cover
-[encrypted envelopes](docs/adr/002-e2e-encryption.md),
-[transport boundaries](docs/adr/006-hub-signer-protocol.md),
-[secp256k1 behavior](docs/adr/007-secp256k1-implementation.md) and
-[offline certificate verification](docs/adr/008-vault-account-model.md).
+Canonical bodies, identity signatures, certificate-container bytes, envelope
+ciphertext and raw transaction and result bytes are preserved exactly. Do not
+re-encode or normalize signed data before verification or storage. The
+[envelope](envelope/README.md) signature covers the header and the HPKE body.
+[secp256k1](secp256k1/README.md) verification rejects high-S signatures.
+Offline certificate verification, described in [artifacts](artifacts/README.md),
+proves internal consistency and not that the participants exist.
+
+Each signed format has a list of supported layouts. A decoder or `Verify`
+refuses any other layout. Today the hello bodies are layout 2 and every other
+format is layout 1. A format gains a second layout as a separate file with its
+own vectors, and that file is removed when the layout stops being supported.
 
 Every produced artifact needs a reproducible vector. Owning tests compare exact
 bytes, hashes and signatures; `vectors` checks root catalog coverage in both

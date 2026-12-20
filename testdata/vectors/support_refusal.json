@@ -1,0 +1,17 @@
+{
+  "canonical_hex": "0808000000000000000110019d000000007000800000000000000e10019d0000000070008000000000000001205a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a06302e31302e320e70617463685f72657175697265641a302e31302e322066697865732061207369676e696e6720627567080000019429763400",
+  "detail": "0.10.2 fixes a signing bug",
+  "domain": "VKS_SUPPORT_REFUSAL_V1",
+  "hello_nonce_hex": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+  "hub_id": "019d0000-0000-7000-8000-00000000000e",
+  "identity_public_key_hex": "48075a597e721a156e2e0799de5cc0c5324dc6e7eaf1cdd46250868ec53215dd",
+  "identity_signature_hex": "2d36b4d4a0bc32005cfaef2fcdcc0064baf888ae07e430e1cf18641543b9729682f864bb96f5602d3edba818354f67a593b4ba18b6a38ba9e98e7edb63414906",
+  "minimum_release": "0.10.2",
+  "note": "A hub's signed refusal of one signer hello. hello_nonce_hex names that hello, so the refusal cannot be replayed against another connection attempt; the receiver checks it against the nonce it sent.",
+  "reason": "patch_required",
+  "seed_hex": "3131313131313131313131313131313131313131313131313131313131313131",
+  "sent_at_unix_ms": 1735862400000,
+  "signer_id": "019d0000-0000-7000-8000-000000000001",
+  "version": 1,
+  "warning": "The seed below is a TEST key. It exists so this vector is reproducible; it is not, and must never become, a key any deployment uses."
+}

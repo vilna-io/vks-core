@@ -415,7 +415,7 @@ func hostileDER(t *testing.T, sig65 []byte, mutate func(der []byte) []byte) []by
 	return mutate(toDER(t, sig65))
 }
 
-// TestParseDERRejectsBytesHiddenInsideTheSequence is the gate review's own
+// TestParseDERRejectsBytesHiddenInsideTheSequence pins a
 // reproduction: the SEQUENCE's length is raised by one and a 0xFF rides
 // inside it, after the s INTEGER. encoding/asn1's struct decoding reads r and
 // s and ignores the rest of a SEQUENCE it was not declared against, so a

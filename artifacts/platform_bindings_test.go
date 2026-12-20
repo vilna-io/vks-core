@@ -11,7 +11,7 @@ import (
 )
 
 // TestEveryArtifactBindsItsAccountManifestAndKeyEpoch is the cross-artifact
-// statement ADR-003's stage-bindings table makes: every artifact produced
+// statement the artifact bindings make: every artifact produced
 // after an account manifest names that manifest's hash and the key epoch it
 // ran under, and rewriting either moves the artifact's own identity.
 //
