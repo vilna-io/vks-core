@@ -18,6 +18,6 @@ one account key. Unknown mappings return `(value, false)`, not an error.
 and exposes it through `Actions()`. A declared suite is not proof of implemented
 backend support.
 
-Only `SignerProtocolV1 = 1` is supported. This uint64 transport/application
+Only `SignerProtocolV2 = 2` is supported; `SupportsSignerProtocol` answers the check. This uint64 transport/application
 version is signed in enrollment and both hello bodies and carried by envelopes;
 it is independent of each artifact's layout version.

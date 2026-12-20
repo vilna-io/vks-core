@@ -17,7 +17,7 @@ manifest before sealing messages or verifying signatures.
 Enrollment and hello bodies are Core artifacts. Signed hello context binds the
 intended peer and fresh nonce. Session generation is issued durably and
 monotonically by the signer, not the relay; stream fencing enforcement belongs
-to transport implementations. Protocol version 1 is separate from artifact
+to transport implementations. Protocol version 2 is separate from artifact
 layout versions and does not promise compatibility between arbitrary binaries.
 
 Acknowledgment, durable delivery, replay state, sequence enforcement, timeouts,

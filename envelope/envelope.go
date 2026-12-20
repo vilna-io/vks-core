@@ -281,12 +281,12 @@ func decodeHeaderVersions(dec *canonical.Decoder, h *Header) error {
 		return fmt.Errorf("%w: reading protocol_version: %w", ErrMalformed, err)
 	}
 	h.ProtocolVersion = protocol.SignerProtocolVersion(protocolVersion)
-	if h.ProtocolVersion != protocol.SignerProtocolV1 {
+	if !protocol.SupportsSignerProtocol(h.ProtocolVersion) {
 		return fmt.Errorf(
 			"%w: signer protocol version %d, want %d",
 			ErrUnsupportedVersion,
 			h.ProtocolVersion,
-			protocol.SignerProtocolV1,
+			protocol.SignerProtocolV2,
 		)
 	}
 
@@ -430,7 +430,7 @@ func Seal(rand io.Reader, h Header, senderIdentity identity.PrivateKey,
 	}
 
 	h.Version = HeaderVersion
-	h.ProtocolVersion = protocol.SignerProtocolV1
+	h.ProtocolVersion = protocol.SignerProtocolV2
 
 	recipientKey, err := ecdh.X25519().NewPublicKey(recipient)
 	if err != nil {
@@ -476,7 +476,7 @@ func Seal(rand io.Reader, h Header, senderIdentity identity.PrivateKey,
 // Callers must enforce expiration and replay protection using ExpiresAtUnixMs
 // and MessageID; this package checks their structure, not their runtime state.
 func Open(env *Envelope, senderIdentity identity.PublicKey, recipientKey EncryptionPrivateKey) ([]byte, error) {
-	if env.Header.Version != HeaderVersion || env.Header.ProtocolVersion != protocol.SignerProtocolV1 {
+	if env.Header.Version != HeaderVersion || !protocol.SupportsSignerProtocol(env.Header.ProtocolVersion) {
 		return nil, fmt.Errorf(
 			"%w: envelope header layout %d protocol %d is unsupported", ErrUnsupportedVersion,
 			env.Header.Version, env.Header.ProtocolVersion)

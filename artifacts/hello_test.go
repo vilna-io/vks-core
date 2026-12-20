@@ -22,7 +22,7 @@ func TestSignerHelloBodyRoundTripsAndVerifies(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, artifacts.SignerHelloBodyVersion, b.Version)
-	require.Equal(t, protocol.SignerProtocolV1, b.ProtocolVersion)
+	require.Equal(t, protocol.SignerProtocolV2, b.ProtocolVersion)
 	require.NoError(t, b.Verify(pub))
 }
 
@@ -49,6 +49,24 @@ func TestSignerHelloBodyCoversFreshnessAndFencing(t *testing.T) {
 	foreign := *b
 	foreign.ProtocolVersion++
 	require.ErrorIs(t, foreign.Verify(pub), artifacts.ErrUnsupported)
+}
+
+func TestHelloBodiesRefuseProtocolV1(t *testing.T) {
+	t.Parallel()
+
+	pub, priv := testKeypair(t)
+
+	signerHello, err := artifacts.NewSignerHelloBody(
+		priv, testUUID(t, 1), testUUID(t, 2), []byte("nonce-0123456789abcdef"), 7, demoCreatedAtUnixMs)
+	require.NoError(t, err)
+	signerHello.ProtocolVersion = protocol.SignerProtocolV1
+	require.ErrorIs(t, signerHello.Verify(pub), artifacts.ErrUnsupported)
+
+	hubHello, err := artifacts.NewHubHelloBody(
+		priv, testUUID(t, 2), testUUID(t, 1), pub, []byte("nonce-0123456789abcdef"), demoCreatedAtUnixMs)
+	require.NoError(t, err)
+	hubHello.ProtocolVersion = protocol.SignerProtocolV1
+	require.ErrorIs(t, hubHello.Verify(pub), artifacts.ErrUnsupported)
 }
 
 func TestHubHelloBodyRoundTripsAndVerifies(t *testing.T) {
@@ -143,7 +161,7 @@ func TestSignerHelloBodyVectorFileReproducesTheEncoding(t *testing.T) {
 
 	require.Equal(t, "VKS_SIGNER_HELLO_V1", rec.Domain)
 	require.Equal(t, artifacts.SignerHelloBodyVersion, rec.Version)
-	require.Equal(t, uint64(protocol.SignerProtocolV1), rec.ProtocolVersion)
+	require.Equal(t, uint64(protocol.SignerProtocolV2), rec.ProtocolVersion)
 
 	pub, priv := keypairFromSeed(t, mustSeedByte(t, rec.SeedHex))
 	require.Equal(t, rec.PublicKeyHex, hex.EncodeToString(pub))
@@ -166,7 +184,7 @@ func TestHubHelloBodyVectorFileReproducesTheEncoding(t *testing.T) {
 
 	require.Equal(t, "VKS_HUB_HELLO_V1", rec.Domain)
 	require.Equal(t, artifacts.HubHelloBodyVersion, rec.Version)
-	require.Equal(t, uint64(protocol.SignerProtocolV1), rec.ProtocolVersion)
+	require.Equal(t, uint64(protocol.SignerProtocolV2), rec.ProtocolVersion)
 
 	pub, priv := keypairFromSeed(t, mustSeedByte(t, rec.SeedHex))
 	require.Equal(t, rec.PublicKeyHex, hex.EncodeToString(pub))

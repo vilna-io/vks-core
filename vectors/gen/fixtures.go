@@ -144,11 +144,11 @@ const (
 const (
 	demoPlaintext = "share_2_of_3:round_1:ecdsa_mp_ac_dkg_message"
 
-	sampleEncapsulationHex = "8bbab48f3affbac0717133e1e6779aedc43b7f700307fa0df61504c2fefdfb70"
-	sampleCiphertextHex    = "96efc1bc1aa11a56d15b12a4cb4de85c473a67817d225ea720bc1256eaecd6c0" +
-		"b09759330e8ee9ed73431d372797702f441a8c362fafba4a6276267c"
-	sampleSenderSignatureHex = "ccf9797df917077c95cb130d3250a85c7ca42706967bc8c4d65d27028f233a18" +
-		"0c4d746ddc0751dd85c2e454b69e805f6aa1c62235c4a59463efada178219e07"
+	sampleEncapsulationHex = "8f4b0f195314cfeebe75e963219c85cc30c07b98c56995bb4061a6e74306f320"
+	sampleCiphertextHex    = "22d1fe40cdaef6361611a1e4d307966f44d5aec2c91a07970ba60d3aa428e122" +
+		"cb2633bed097bf78da9f111c253341937d53022fc0f80128254ab9a0"
+	sampleSenderSignatureHex = "14f911c8912a48d3a50c7a246d838043a5f0669947ccd62f95f91fd664a33c8f" +
+		"c79ce1130ca26f6ca41cb3fee06aeffec34d92a4588eb7c2c1771bb00b1d4405"
 )
 
 // Prose fields the vector files carry -- the notes and warnings are part of

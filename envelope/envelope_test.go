@@ -43,7 +43,7 @@ func demoHeader(t *testing.T) envelope.Header {
 
 	return envelope.Header{
 		Version:             envelope.HeaderVersion,
-		ProtocolVersion:     protocol.SignerProtocolV1,
+		ProtocolVersion:     protocol.SignerProtocolV2,
 		MessageID:           uuid.Must(uuid.NewV7()),
 		AccountID:           uuid.Must(uuid.NewV7()),
 		AccountManifestHash: canonical.HashString(canonical.DomainAccountManifest, []byte("demo account manifest")),

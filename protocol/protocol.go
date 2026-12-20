@@ -10,8 +10,11 @@ import "github.com/vilna-io/cryptostd/caip"
 //go:generate go tool go-enum --values --template ../configs/go-enum-header.tmpl
 type SignerProtocolVersion uint64
 
-// SignerProtocolV1 is the sole supported signer protocol version.
+// SignerProtocolV1 is a signer protocol version this module refuses.
 const SignerProtocolV1 SignerProtocolVersion = 1
+
+// SignerProtocolV2 is the only supported signer protocol version.
+const SignerProtocolV2 SignerProtocolVersion = 2
 
 // Suite identifies a cryptographic suite: a combination of curve, signature
 // scheme, and protocol implementation. Three suites are declared from the
@@ -108,7 +111,13 @@ func AddressFormats() []AddressFormat { return AddressFormatValues() }
 
 // SignerProtocolVersions lists every supported signer protocol version.
 func SignerProtocolVersions() []SignerProtocolVersion {
-	return []SignerProtocolVersion{SignerProtocolV1}
+	return []SignerProtocolVersion{SignerProtocolV2}
+}
+
+// SupportsSignerProtocol reports whether v is a supported signer protocol
+// version. Every check of a protocol number goes through it.
+func SupportsSignerProtocol(v SignerProtocolVersion) bool {
+	return v == SignerProtocolV2
 }
 
 // CurveOf reports which curve a suite is built on. Adding a suite without

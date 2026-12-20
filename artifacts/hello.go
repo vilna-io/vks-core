@@ -40,7 +40,7 @@ func NewSignerHelloBody(
 ) (*SignerHelloBody, error) {
 	b := &SignerHelloBody{
 		Version:           SignerHelloBodyVersion,
-		ProtocolVersion:   protocol.SignerProtocolV1,
+		ProtocolVersion:   protocol.SignerProtocolV2,
 		SignerID:          signerID,
 		HubID:             hubID,
 		HubNonce:          hubNonce,
@@ -75,7 +75,7 @@ func (b *SignerHelloBody) Canonical() []byte {
 
 // Verify checks b.IdentitySignature against b.Canonical() under pub.
 func (b *SignerHelloBody) Verify(pub identity.PublicKey) error {
-	if b.Version != SignerHelloBodyVersion || b.ProtocolVersion != protocol.SignerProtocolV1 {
+	if b.Version != SignerHelloBodyVersion || !protocol.SupportsSignerProtocol(b.ProtocolVersion) {
 		return fmt.Errorf(
 			"%w: signer hello layout %d protocol %d is unsupported", ErrUnsupported, b.Version, b.ProtocolVersion)
 	}
@@ -109,7 +109,7 @@ func NewHubHelloBody(
 ) (*HubHelloBody, error) {
 	b := &HubHelloBody{
 		Version:              HubHelloBodyVersion,
-		ProtocolVersion:      protocol.SignerProtocolV1,
+		ProtocolVersion:      protocol.SignerProtocolV2,
 		HubID:                hubID,
 		SignerID:             signerID,
 		HubIdentityPublicKey: hubPub,
@@ -146,7 +146,7 @@ func (b *HubHelloBody) Canonical() []byte {
 
 // Verify checks b.IdentitySignature against b.Canonical() under pub.
 func (b *HubHelloBody) Verify(pub identity.PublicKey) error {
-	if b.Version != HubHelloBodyVersion || b.ProtocolVersion != protocol.SignerProtocolV1 {
+	if b.Version != HubHelloBodyVersion || !protocol.SupportsSignerProtocol(b.ProtocolVersion) {
 		return fmt.Errorf(
 			"%w: hub hello layout %d protocol %d is unsupported", ErrUnsupported, b.Version, b.ProtocolVersion)
 	}

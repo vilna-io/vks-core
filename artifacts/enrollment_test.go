@@ -34,8 +34,22 @@ func TestEnrollmentChallengeRoundTripsAndVerifies(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Equal(t, artifacts.EnrollmentChallengeVersion, bundle.Version)
-	require.Equal(t, protocol.SignerProtocolV1, bundle.ProtocolVersion)
+	require.Equal(t, protocol.SignerProtocolV2, bundle.ProtocolVersion)
 	require.NoError(t, bundle.Verify(pub))
+}
+
+func TestEnrollmentChallengeRefusesProtocolV1(t *testing.T) {
+	t.Parallel()
+
+	pub, priv := testKeypair(t)
+
+	bundle, err := artifacts.NewEnrollmentChallenge(
+		priv, testUUID(t, 1), testUUID(t, 2), []byte("challenge-0123456789abcdef"),
+		pub, demoEncryptionPublicKey(), demoCreatedAtUnixMs)
+	require.NoError(t, err)
+
+	bundle.ProtocolVersion = protocol.SignerProtocolV1
+	require.ErrorIs(t, bundle.Verify(pub), artifacts.ErrUnsupported)
 }
 
 // TestEnrollmentChallengeBindsBothKeysInOneSignature is why the artifact
@@ -103,7 +117,7 @@ func TestEnrollmentChallengeVectorFileReproducesTheEncoding(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &file))
 	require.Equal(t, "VKS_ENROLLMENT_CHALLENGE_V1", file.Domain)
 	require.Equal(t, artifacts.EnrollmentChallengeVersion, file.EnrollmentChallenge.Version)
-	require.Equal(t, uint64(protocol.SignerProtocolV1), file.EnrollmentChallenge.ProtocolVersion)
+	require.Equal(t, uint64(protocol.SignerProtocolV2), file.EnrollmentChallenge.ProtocolVersion)
 
 	pub, priv := keypairFromSeed(t, mustSeedByte(t, file.SeedHex))
 	require.Equal(t, file.IdentityPublicKey, hex.EncodeToString(pub))

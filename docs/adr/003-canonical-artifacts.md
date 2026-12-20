@@ -19,7 +19,7 @@ The current domain registry uses `_V1` names, including separate vault and accou
 manifest domains and a transaction-result domain distinct from approval/intent.
 Do not change domains merely to rename a layout. Current artifact layouts,
 envelope header and certificate-file container each use version 1; their version
-axes remain independent from SignerProtocolV1.
+axes remain independent from the signer protocol version.
 
 ## Account and transaction boundaries
 

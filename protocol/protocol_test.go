@@ -265,12 +265,14 @@ func TestSuitesIsComplete(t *testing.T) {
 			"then update this count deliberately")
 }
 
-func TestSignerProtocolV1IsTheOnlySupportedTransportVersion(t *testing.T) {
+func TestOnlySignerProtocolV2IsSupported(t *testing.T) {
 	t.Parallel()
 
-	require.Equal(t, protocol.SignerProtocolV1, protocol.SignerProtocolVersion(1))
-	require.Equal(t, []protocol.SignerProtocolVersion{protocol.SignerProtocolV1},
-		protocol.SignerProtocolVersions())
+	require.Equal(t, []protocol.SignerProtocolVersion{protocol.SignerProtocolV2}, protocol.SignerProtocolVersions())
+	require.True(t, protocol.SupportsSignerProtocol(protocol.SignerProtocolV2))
+	require.False(t, protocol.SupportsSignerProtocol(protocol.SignerProtocolV1))
+	require.False(t, protocol.SupportsSignerProtocol(0))
+	require.False(t, protocol.SupportsSignerProtocol(3))
 }
 
 // The EdDSA suite is not decoration: Solana cannot share the secp256k1

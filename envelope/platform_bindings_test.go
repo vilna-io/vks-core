@@ -40,7 +40,7 @@ func TestAttemptEnvelopeBindsProtocolManifestEpochAndAttempt(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, envelope.HeaderVersion, sealed.Header.Version)
 
-	require.Equal(t, protocol.SignerProtocolV1, sealed.Header.ProtocolVersion)
+	require.Equal(t, protocol.SignerProtocolV2, sealed.Header.ProtocolVersion)
 
 	decoded, err := envelope.DecodeHeader(sealed.Header.Canonical())
 	require.NoError(t, err)
@@ -51,5 +51,16 @@ func TestAttemptEnvelopeBindsProtocolManifestEpochAndAttempt(t *testing.T) {
 	foreign.Version = 2
 	_, err = envelope.DecodeHeader(foreign.Canonical())
 	require.Error(t, err)
+	require.ErrorIs(t, err, envelope.ErrUnsupportedVersion)
+
+	// Protocol number 1 is refused on decode and on Open.
+	legacy := sealed.Header
+	legacy.ProtocolVersion = protocol.SignerProtocolV1
+	_, err = envelope.DecodeHeader(legacy.Canonical())
+	require.ErrorIs(t, err, envelope.ErrUnsupportedVersion)
+
+	sealedLegacy := *sealed
+	sealedLegacy.Header = legacy
+	_, err = envelope.Open(&sealedLegacy, nil, nil)
 	require.ErrorIs(t, err, envelope.ErrUnsupportedVersion)
 }
