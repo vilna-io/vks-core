@@ -1,7 +1,6 @@
 // Package envelope encrypts MPC round messages with HPKE and authenticates their
 // headers and ciphertext with Ed25519. Open verifies the sender's signature
 // before decrypting. Callers enforce expiration and replay protection.
-// See docs/adr/002-e2e-encryption.md for the cryptographic construction.
 package envelope
 
 import (
@@ -411,10 +410,8 @@ func signedBody(headerCanonical, encapsulation, ciphertext []byte) []byte {
 // (crypto/internal/rand, not crypto/rand) with no public hook to inject an
 // alternate reader -- unlike crypto/ecdh.Curve.GenerateKey, which genuinely
 // honors the reader passed to GenerateEncryptionKey. The parameter is kept
-// because this signature is part of the module's contract; see
-// docs/adr/002-e2e-encryption.md's key-generation section for the full
-// finding and why testdata/vectors/envelope.json is only partly
-// reproducible as a result.
+// because this signature is part of the module's contract. For this reason
+// testdata/vectors/envelope.json is only partly reproducible.
 func Seal(rand io.Reader, h Header, senderIdentity identity.PrivateKey,
 	recipient EncryptionPublicKey, plaintext []byte,
 ) (*Envelope, error) {

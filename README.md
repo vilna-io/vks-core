@@ -67,12 +67,13 @@ not Core. Core must not import a signing service or relay implementation.
 
 ## Security contracts
 
-The [canonical artifact decision](docs/adr/003-canonical-artifacts.md) defines
-exact-byte preservation and version boundaries. Other current decisions cover
-[encrypted envelopes](docs/adr/002-e2e-encryption.md),
-[transport boundaries](docs/adr/006-hub-signer-protocol.md),
-[secp256k1 behavior](docs/adr/007-secp256k1-implementation.md) and
-[offline certificate verification](docs/adr/008-vault-account-model.md).
+Canonical bodies, identity signatures, certificate-container bytes, envelope
+ciphertext and raw transaction and result bytes are preserved exactly. Do not
+re-encode or normalize signed data before verification or storage. The
+[envelope](envelope/README.md) signature covers the header and the HPKE body.
+[secp256k1](secp256k1/README.md) verification rejects high-S signatures.
+Offline certificate verification, described in [artifacts](artifacts/README.md),
+proves internal consistency and not that the participants exist.
 
 Each signed format has a list of supported layouts. A decoder or `Verify`
 refuses any other layout. Today the hello bodies are layout 2 and every other

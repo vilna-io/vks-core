@@ -20,7 +20,6 @@
 //
 // This package cannot live under testdata/: the Go tool ignores every
 // directory named testdata, so a test placed there would never build or run.
-// See docs/adr/003-canonical-artifacts.md.
 //
 // The vector directory itself is generated, never hand-edited: gen/ rebuilds
 // all twenty-two files from the same constructors and literals the owning

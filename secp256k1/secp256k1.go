@@ -17,7 +17,7 @@
 //
 // The dcrd implementation is used consistently with and without CGO.
 // Unlike go-ethereum/crypto, it does not select a different implementation
-// through the cgo build tag; see ADR-007.
+// through the cgo build tag.
 //
 // One asymmetry is intentional and easy to "fix" by mistake: Verify rejects a
 // high-S signature, RecoverParity accepts one. See each function's comment.

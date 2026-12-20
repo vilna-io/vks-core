@@ -54,8 +54,10 @@ not panics.
 Completeness and signature/agreement checks are separate: empty sets must not
 pass vacuously. An internally consistent key/address replacement must still be
 compared with participant attestations. Verification proves internal consistency,
-not that the roster exists or that identities belong to real operators; trusted
-out-of-band comparison is required. See [ADR-008](../docs/adr/008-vault-account-model.md).
+not that the roster exists or that identities belong to real operators. A
+fabricated roster with valid fabricated signatures verifies. Compare the address
+format, address and certificate hash with trusted local state out of band; Core
+has no network, directory or custody state to do this.
 
 ## Enrollment, decoding and errors
 

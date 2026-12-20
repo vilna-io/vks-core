@@ -246,9 +246,8 @@ func TestOpenRejectsWrongSenderIdentity(t *testing.T) {
 	require.ErrorIs(t, err, envelope.ErrSignatureInvalid)
 }
 
-// TestOpenRejectsHubSubstitutedBody proves what ADR-002's "Base mode + signature" section
-// claims is the entire reason base mode plus a signature was chosen over HPKE's own
-// authenticated mode: an untrusted hub that swaps Encapsulation and Ciphertext for its own
+// TestOpenRejectsHubSubstitutedBody proves why base mode plus a signature is used instead of
+// HPKE's own authenticated mode: an untrusted hub that swaps Encapsulation and Ciphertext for its own
 // -- carrying an arbitrary payload -- while keeping the real sender's Header and
 // SenderSignature, must not have that accepted as genuine.
 //
@@ -431,8 +430,7 @@ func headerFromVector(t *testing.T, v envelopeVectorFile) envelope.Header {
 //
 // sample_envelope cannot be checked that way: crypto/hpke draws its
 // ephemeral KEM key pair from an internal source with no public hook to seed
-// it (see the vector file's own note, this package's Seal doc comment and
-// docs/adr/002-e2e-encryption.md), so Encapsulation, Ciphertext and
+// it (see the vector file's own note, and this package's Seal doc comment), so Encapsulation, Ciphertext and
 // SenderSignature differ on every Seal call and cannot be pinned as an
 // expected constant. Instead this test decodes the recorded sample straight
 // into a real Envelope and calls Open on it with the recorded keys: that
