@@ -65,7 +65,7 @@ session generation. Relay hello binds the intended signer, identity key, nonce
 and time; the relay does not issue signer generations.
 
 Current artifact and certificate-container layouts are version 1; only signer
-protocol 1 is supported. Strict positional decoders reject truncation, nonminimal
+protocol 2 is supported. Strict positional decoders reject truncation, nonminimal
 prefixes, repeated framing errors and tails. There is no dual decoding or fallback.
 Preserve canonical bodies, signatures and raw results exactly; returned bytes
 are owned copies. Clock-based freshness belongs to the caller.

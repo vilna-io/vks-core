@@ -13,7 +13,7 @@ Signing the header alone would permit replacement with another valid HPKE body.
 The header binds protocol version, account ID, exact account-manifest hash,
 key epoch, attempt, sender, recipient, round, sequence, message ID and timestamps.
 The same canonical header is HPKE info and AAD. Only header layout 1 and signer
-protocol 1 are accepted; there is no fallback. `DecodeHeader` rejects malformed
+protocol 2 are accepted; there is no fallback. `DecodeHeader` rejects malformed
 framing, truncation and trailing fields.
 
 `MaxPlaintextSize` is 4 MiB. Transport owners must separately enforce their
