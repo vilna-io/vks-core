@@ -138,10 +138,18 @@ func (e LineageEntry) verifyAcceptancesV2() error {
 // VerifyVaultDecision checks that decision is a participant's authentic
 // decision on version: the acceptance is present and valid, decides on the
 // version's hash, is by one of its participants, and is signed by an
-// identity key that is well formed, has the fingerprint the version records for that participant and verifies
-// the signature. It does not judge the Decision itself: a verified rejection
-// passes. Errors wrap ErrInvalid (or ErrUnsupported for the acceptance's
-// layout), and ErrSignatureInvalid for a signature that does not verify.
+// identity key that is well formed, has the fingerprint the version records
+// for that participant and verifies the signature. It does not judge the
+// Decision itself: a verified rejection passes.
+//
+// It does not validate version or place it in a lineage: it says who decided
+// on version, not that version is one to trust. VerifyLineage does that.
+//
+// Errors wrap ErrInvalid (or ErrUnsupported for the acceptance's layout),
+// and ErrSignatureInvalid for a signature that does not verify. A
+// well-formed identity key that is not the one version records for the
+// signer is also ErrSignatureInvalid: whatever it verifies is not that
+// participant's signature. A malformed key is ErrInvalid.
 func VerifyVaultDecision(version VaultManifest, decision SignedVaultDecision) error {
 	acceptance := decision.Acceptance
 	if acceptance == nil {
@@ -169,7 +177,7 @@ func VerifyVaultDecision(version VaultManifest, decision SignedVaultDecision) er
 
 	if decision.IdentityPublicKey.Fingerprint() != participant.IdentityKeyFingerprint {
 		return fmt.Errorf("%w: signer %s identity public key is not the one the vault version records",
-			ErrInvalid, acceptance.SignerID)
+			ErrSignatureInvalid, acceptance.SignerID)
 	}
 
 	return acceptance.Verify(decision.IdentityPublicKey)
@@ -205,8 +213,9 @@ const (
 
 // LineageError is the refusal of VerifyLineage: the part that failed, the
 // entry it failed at (-1 for the list as a whole) and the cause. It unwraps
-// to the cause, which wraps ErrInvalid or ErrSignatureInvalid; for the
-// invariants part it is a *SuccessorError.
+// to the cause, which wraps ErrInvalid, ErrUnsupported (a manifest or
+// acceptance of a layout this package does not know) or ErrSignatureInvalid;
+// for the invariants part it is a *SuccessorError.
 type LineageError struct {
 	Index int
 	Part  LineagePart

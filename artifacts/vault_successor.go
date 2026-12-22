@@ -60,10 +60,14 @@ const (
 
 // SuccessorError is the refusal of CheckSuccessor: the condition the
 // proposed version failed and a human-readable detail. It is in the
-// ErrInvalid class.
+// ErrInvalid class. When a manifest fails Validate, the error Validate
+// returned stays in the chain as well, so a manifest of a layout this
+// package does not know is also ErrUnsupported.
 type SuccessorError struct {
 	Rule   SuccessorRule
 	Detail string
+	// cause is the error that made the rule fail, if any.
+	cause error
 }
 
 // Error returns the class, the rule and the detail.
@@ -71,11 +75,17 @@ func (e *SuccessorError) Error() string {
 	return fmt.Sprintf("%s: vault version successor %s: %s", ErrInvalid, e.Rule, e.Detail)
 }
 
-// Unwrap returns ErrInvalid.
-func (*SuccessorError) Unwrap() error { return ErrInvalid }
+// Unwrap returns ErrInvalid and, when there is one, the cause.
+func (e *SuccessorError) Unwrap() []error {
+	if e.cause == nil {
+		return []error{ErrInvalid}
+	}
+
+	return []error{ErrInvalid, e.cause}
+}
 
 func successorError(rule SuccessorRule, format string, args ...any) *SuccessorError {
-	return &SuccessorError{Rule: rule, Detail: fmt.Sprintf(format, args...)}
+	return &SuccessorError{Rule: rule, Detail: fmt.Sprintf(format, args...), cause: nil}
 }
 
 // CheckSuccessor reports whether proposed may follow current, as far as the
@@ -129,12 +139,18 @@ func CheckSuccessor(current, proposed VaultManifest) error {
 func checkSuccessorValid(current, proposed VaultManifest) *SuccessorError {
 	err := current.Validate()
 	if err != nil {
-		return successorError(SuccessorManifestInvalid, "current version: %v", err)
+		refusal := successorError(SuccessorManifestInvalid, "current version: %v", err)
+		refusal.cause = err
+
+		return refusal
 	}
 
 	err = proposed.Validate()
 	if err != nil {
-		return successorError(SuccessorManifestInvalid, "proposed version: %v", err)
+		refusal := successorError(SuccessorManifestInvalid, "proposed version: %v", err)
+		refusal.cause = err
+
+		return refusal
 	}
 
 	return nil

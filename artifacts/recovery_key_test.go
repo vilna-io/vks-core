@@ -521,15 +521,17 @@ func TestNewRecoveryKeySetRejects(t *testing.T) {
 				ownerPriv, publicOf(t, ownerPriv))),
 			want: artifacts.ErrInvalid,
 		},
+		// A well-formed key that is not the one the version records makes
+		// whatever it verifies not the holder's signature.
 		"signed by another holder's identity key": {
 			version: demoVaultV2(),
 			keys:    withOwner(resigned(keep, limitsPriv, publicOf(t, limitsPriv))),
-			want:    artifacts.ErrInvalid,
+			want:    artifacts.ErrSignatureInvalid,
 		},
 		"identity key not the participant's fingerprint": {
 			version: demoVaultV2(),
 			keys:    withOwner(resigned(keep, ownerPriv, publicOf(t, limitsPriv))),
-			want:    artifacts.ErrInvalid,
+			want:    artifacts.ErrSignatureInvalid,
 		},
 		"no identity key": {
 			version: demoVaultV2(), keys: withOwner(resigned(keep, ownerPriv, nil)), want: artifacts.ErrInvalid,

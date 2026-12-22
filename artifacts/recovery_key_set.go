@@ -80,7 +80,9 @@ type RecoveryKeySet struct {
 //
 // Errors wrap ErrInvalid, ErrUnsupported for a version or key layout this
 // package does not know, and ErrSignatureInvalid for a key whose signature
-// does not verify.
+// does not verify. A well-formed identity key that is not the one version
+// records for the key's signer is also ErrSignatureInvalid; a malformed or
+// missing identity key is ErrInvalid.
 func NewRecoveryKeySet(version VaultManifest, keys []AttributedRecoveryKey) (*RecoveryKeySet, error) {
 	err := version.Validate()
 	if err != nil {
@@ -162,7 +164,10 @@ func recoveryKeySetEntry(
 }
 
 // checkRecordedIdentityKey refuses pub unless it is a well-formed identity
-// key whose fingerprint is the one the version records for participant.
+// key (ErrInvalid otherwise) whose fingerprint is the one the version
+// records for participant. A well-formed key that is not the participant's
+// makes whatever it verifies not the participant's signature, so that
+// refusal wraps ErrSignatureInvalid.
 func checkRecordedIdentityKey(participant Participant, pub identity.PublicKey) error {
 	err := pub.Valid()
 	if err != nil {
@@ -171,7 +176,7 @@ func checkRecordedIdentityKey(participant Participant, pub identity.PublicKey) e
 
 	if pub.Fingerprint() != participant.IdentityKeyFingerprint {
 		return fmt.Errorf("%w: signer %s identity public key is not the one the vault version records",
-			ErrInvalid, participant.SignerID)
+			ErrSignatureInvalid, participant.SignerID)
 	}
 
 	return nil

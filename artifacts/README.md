@@ -343,5 +343,9 @@ returned bytes are owned copies. Clock-based freshness belongs to the caller.
 
 Use errors.Is with ErrInvalid (shape/content), ErrUnsupported (layout/profile),
 ErrSignatureInvalid (signature/attestation/audit chain) and ErrIntentInvalid
-(transaction intent). Owning vectors reproduce exact bytes, hashes, signatures
+(transaction intent). Wherever a function checks a supplied identity key
+against the fingerprint a vault version records, a well-formed key with
+another fingerprint is ErrSignatureInvalid and a malformed key is ErrInvalid.
+`SuccessorError` is ErrInvalid and also keeps the cause of a manifest that
+fails validation, so an unknown layout is ErrUnsupported as well. Owning vectors reproduce exact bytes, hashes, signatures
 and round trips; the vectors package checks catalog coverage in both directions.

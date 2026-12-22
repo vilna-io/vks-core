@@ -335,3 +335,32 @@ func TestSuccessorErrorNamesItsRule(t *testing.T) {
 	err := artifacts.CheckSuccessor(demoVaultV2(), replaceSeats(t, demoVaultV2(), map[string]byte{}))
 	require.ErrorContains(t, err, string(artifacts.SuccessorNoChange))
 }
+
+// TestCheckSuccessorKeepsAnUnsupportedLayoutCause: a manifest of a layout
+// this package does not know fails manifest_invalid, stays in the
+// ErrInvalid class and keeps ErrUnsupported reachable.
+func TestCheckSuccessorKeepsAnUnsupportedLayoutCause(t *testing.T) {
+	t.Parallel()
+
+	entries, _ := demoLineage(t, 1)
+
+	unknownCurrent := entries[0].Manifest
+	unknownCurrent.Version = artifacts.VaultManifestVersion2 + 1
+
+	unknownProposed := entries[1].Manifest
+	unknownProposed.Version = artifacts.VaultManifestVersion2 + 1
+
+	for name, err := range map[string]error{
+		"current":  artifacts.CheckSuccessor(unknownCurrent, entries[1].Manifest),
+		"proposed": artifacts.CheckSuccessor(entries[0].Manifest, unknownProposed),
+	} {
+		requireRule(t, err, artifacts.SuccessorManifestInvalid)
+		require.ErrorIs(t, err, artifacts.ErrUnsupported, name)
+	}
+
+	invalid := entries[1].Manifest
+	invalid.Participants = nil
+	err := artifacts.CheckSuccessor(entries[0].Manifest, invalid)
+	requireRule(t, err, artifacts.SuccessorManifestInvalid)
+	require.NotErrorIs(t, err, artifacts.ErrUnsupported, "an invalid manifest of a known layout")
+}

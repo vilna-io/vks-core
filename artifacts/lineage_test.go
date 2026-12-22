@@ -172,6 +172,7 @@ func TestVerifyLineageAcceptances(t *testing.T) {
 		{
 			name:      "an identity key the manifest does not name",
 			decisions: replaced(1, signedDecision(t, version, signerOf(1), wrongKey, artifacts.DecisionAccepted)),
+			signature: true,
 		},
 		{
 			name: "a corrupted signature",
@@ -569,6 +570,14 @@ func TestVerifyVaultDecisionRefuses(t *testing.T) {
 			decision: signedDecision(t, version, stranger.SignerID, strangerKey, artifacts.DecisionAccepted),
 			want:     artifacts.ErrInvalid,
 			detail:   "not a participant",
+		},
+		{
+			name: "a well-formed identity key that is not the one the version records",
+			decision: artifacts.SignedVaultDecision{
+				Acceptance: valid.Acceptance, IdentityPublicKey: publicOf(t, strangerKey),
+			},
+			want:   artifacts.ErrSignatureInvalid,
+			detail: "not the one the vault version records",
 		},
 		{
 			name: "a malformed identity key",
