@@ -80,6 +80,45 @@ func buildVaultManifestVector() ([]byte, error) {
 	return marshalVector(file)
 }
 
+// buildVaultManifestV2Vector produces vault_manifest_v2.json: the layout-2
+// demo vault's recorded fields plus its canonical bytes and hash.
+func buildVaultManifestV2Vector() ([]byte, error) {
+	vault := demoVaultV2()
+
+	participants := make([]map[string]any, 0, len(vault.Participants))
+	for _, participant := range vault.Participants {
+		participants = append(participants, map[string]any{
+			keyEncryptionKeyFingerprint: string(participant.EncryptionKeyFingerprint),
+			keyIdentityKeyFingerprint:   string(participant.IdentityKeyFingerprint),
+			keySeat:                     participant.Seat,
+			keySignerID:                 participant.SignerID.String(),
+		})
+	}
+
+	file := map[string]any{
+		keyCanonicalHex: hex.EncodeToString(vault.Canonical()),
+		keyManifest: map[string]any{
+			keyAccessRule: map[string]any{
+				keyOptional:  uuidStrings(vault.AccessRule.Optional),
+				keyRequired:  uuidStrings(vault.AccessRule.Required),
+				keyThreshold: vault.AccessRule.Threshold,
+			},
+			keyChange:            string(vault.Change),
+			keyCreatedAtUnixMs:   vault.CreatedAtUnixMs,
+			keyExpiresAtUnixMs:   vault.ExpiresAtUnixMs,
+			keyParticipants:      participants,
+			keyPreviousVaultHash: vault.PreviousVaultHash,
+			keySequence:          vault.Sequence,
+			keyVaultID:           vault.VaultID.String(),
+			keyVersion:           vault.Version,
+		},
+		keyNote:      noteVaultManifestV2,
+		keyVaultHash: vault.Hash(),
+	}
+
+	return marshalVector(file)
+}
+
 // buildAccountManifestVector produces account_manifest.json: the demo
 // account inside the vault of vault_manifest.json.
 func buildAccountManifestVector() ([]byte, error) {

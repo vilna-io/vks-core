@@ -12,7 +12,7 @@
 //
 //	//go:generate go run ./gen -out ../testdata/vectors
 //
-// It covers exactly the twenty-two root files vectors_test.go inventories. The
+// It covers exactly the twenty-three root files vectors_test.go inventories. The
 // family modules carry their own vectors under their own testdata trees, and
 // the root cannot import the families (see artifacts/evm_stub_test.go), so
 // their regeneration belongs to their own modules, not here.
@@ -56,7 +56,7 @@ func main() {
 }
 
 // buildAll runs every producer and pairs its output with the file name it
-// owns. The list is the generator's own inventory: twenty-two producers, one per
+// owns. The list is the generator's own inventory: twenty-three producers, one per
 // committed file, no more and no fewer.
 func buildAll() ([]vectorFile, error) {
 	producers := []struct {
@@ -85,6 +85,7 @@ func buildAll() ([]vectorFile, error) {
 		{"tx_intent.json", buildIntentVector},
 		{"vault_acceptance.json", buildVaultAcceptanceVector},
 		{"vault_manifest.json", buildVaultManifestVector},
+		{"vault_manifest_v2.json", buildVaultManifestV2Vector},
 	}
 
 	files := make([]vectorFile, 0, len(producers))

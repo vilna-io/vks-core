@@ -30,12 +30,20 @@ const challengeHashPrefix = "sha256:"
 const challengeHashHexLen = sha256.Size * 2
 
 // checkVaultManifestValid is check 1: the certificate's own layout version,
-// and the embedded vault manifest satisfying its own structural rules.
+// the embedded vault manifest's layout, and that manifest satisfying its own
+// structural rules. A layout-1 certificate embeds only a layout-1 vault
+// manifest.
 func (c *AccountCertificate) checkVaultManifestValid() Check {
 	const name = "vault manifest is valid"
 	if c.Version != AccountCertificateVersion {
 		return Check{name, false, fmt.Sprintf(
 			"certificate version %d, want %d", c.Version, AccountCertificateVersion)}
+	}
+
+	if c.VaultManifest.Version != VaultManifestVersion1 {
+		return Check{name, false, fmt.Sprintf(
+			"a layout-%d certificate embeds vault manifest layout %d, want %d",
+			c.Version, c.VaultManifest.Version, VaultManifestVersion1)}
 	}
 
 	err := c.VaultManifest.Validate()

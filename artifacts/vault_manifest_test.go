@@ -28,7 +28,7 @@ func TestVaultManifestValidateRejects(t *testing.T) {
 		want   error
 	}{
 		"unsupported version": {
-			mutate: func(m *artifacts.VaultManifest) { m.Version = 2 },
+			mutate: func(m *artifacts.VaultManifest) { m.Version = 3 },
 			want:   artifacts.ErrUnsupported,
 		},
 		"nil vault id": {
@@ -192,7 +192,7 @@ func TestVaultManifestDecodeRejects(t *testing.T) {
 		t.Parallel()
 
 		foreign := demoVault()
-		foreign.Version = 2
+		foreign.Version = 3
 
 		_, err := artifacts.DecodeVaultManifest(foreign.Canonical())
 		require.ErrorIs(t, err, artifacts.ErrUnsupported)

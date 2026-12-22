@@ -161,6 +161,11 @@ const (
 		"The artifacts test rebuilds the manifest from these fields and verifies these exact " +
 		"bytes and domain-separated hash."
 
+	noteVaultManifestV2 = "The demo vault in layout 2: the signers, rule and window of vault_manifest.json, " +
+		"each signer on a stored seat, as the created first version of the vault's lineage. " +
+		"The artifacts test rebuilds the manifest from these fields and verifies these exact " +
+		"bytes and domain-separated hash."
+
 	noteAccountManifest = "The demo account: one EVM key inside the vault of vault_manifest.json."
 
 	noteActivationChallenge = "The activation challenge of the demo account. The nonce is what makes " +
@@ -282,21 +287,27 @@ func demoPrivateKeys() map[uuid.UUID]identity.PrivateKey {
 // signer id, under owner AND 1-of(limits, manager).
 func demoVault() artifacts.VaultManifest {
 	return artifacts.VaultManifest{
-		Version: artifacts.VaultManifestVersion,
-		VaultID: mustParseUUID(demoVaultIDString),
+		Version:           artifacts.VaultManifestVersion1,
+		VaultID:           mustParseUUID(demoVaultIDString),
+		Sequence:          0,
+		PreviousVaultHash: "",
+		Change:            "",
 		Participants: []artifacts.Participant{
 			{
 				SignerID:                 mustParseUUID(demoOwnerIDString),
+				Seat:                     "",
 				IdentityKeyFingerprint:   identity.Fingerprint(demoOwnerIdentityFP),
 				EncryptionKeyFingerprint: identity.Fingerprint(demoOwnerEncFP),
 			},
 			{
 				SignerID:                 mustParseUUID(demoLimitsIDString),
+				Seat:                     "",
 				IdentityKeyFingerprint:   identity.Fingerprint(demoLimitsIdentity),
 				EncryptionKeyFingerprint: identity.Fingerprint(demoLimitsEncFP),
 			},
 			{
 				SignerID:                 mustParseUUID(demoManagerIDString),
+				Seat:                     "",
 				IdentityKeyFingerprint:   identity.Fingerprint(demoManagerIdentity),
 				EncryptionKeyFingerprint: identity.Fingerprint(demoManagerEncFP),
 			},
@@ -309,6 +320,33 @@ func demoVault() artifacts.VaultManifest {
 		CreatedAtUnixMs: demoCreatedAtUnixMs,
 		ExpiresAtUnixMs: demoExpiresAtUnixMs,
 	}
+}
+
+// demoSeatBaseString is the id every demo seat is derived from; its last
+// byte is replaced by the seat number.
+const demoSeatBaseString = "019d0000-0000-7000-8000-0000000c0000"
+
+// demoSeat returns seat number n of the demo fixtures.
+func demoSeat(n byte) string {
+	id := mustParseUUID(demoSeatBaseString)
+	id[15] = n
+
+	return artifacts.NewSeat(id)
+}
+
+// demoVaultV2 is the demo vault in layout 2: the same three participants,
+// rule and window as demoVault, with seats 1, 2 and 3 held by the owner, the
+// limits signer and the manager, as the first version of its lineage.
+func demoVaultV2() artifacts.VaultManifest {
+	vault := demoVault()
+	vault.Version = artifacts.VaultManifestVersion2
+	vault.Change = artifacts.ChangeCreated
+
+	for i := range vault.Participants {
+		vault.Participants[i].Seat = demoSeat(byte(i + 1))
+	}
+
+	return vault
 }
 
 // demoProtocolBlock is the cb-mpc ECDSA block the demo account manifest

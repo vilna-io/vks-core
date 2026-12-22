@@ -79,7 +79,7 @@ func TestDecodeAccountCertificateRejects(t *testing.T) {
 		t.Parallel()
 
 		foreign := demoCertificate(t)
-		foreign.VaultManifest.Version = 2
+		foreign.VaultManifest.Version = 3
 
 		_, err := artifacts.DecodeAccountCertificate(foreign.Canonical())
 		require.ErrorIs(t, err, artifacts.ErrUnsupported)
