@@ -169,7 +169,7 @@ func demoProtocolBlock() artifacts.ProtocolBlock {
 // signer id, under "owner AND 1-of(limits, manager)".
 func demoVault() artifacts.VaultManifest {
 	return artifacts.VaultManifest{
-		Version: artifacts.VaultManifestVersion,
+		Version: artifacts.VaultManifestVersion1,
 		VaultID: demoVaultID(),
 		Participants: []artifacts.Participant{
 			{

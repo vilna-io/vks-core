@@ -80,6 +80,45 @@ func buildVaultManifestVector() ([]byte, error) {
 	return marshalVector(file)
 }
 
+// buildVaultManifestV2Vector produces vault_manifest_v2.json: the layout-2
+// demo vault's recorded fields plus its canonical bytes and hash.
+func buildVaultManifestV2Vector() ([]byte, error) {
+	vault := demoVaultV2()
+
+	participants := make([]map[string]any, 0, len(vault.Participants))
+	for _, participant := range vault.Participants {
+		participants = append(participants, map[string]any{
+			keyEncryptionKeyFingerprint: string(participant.EncryptionKeyFingerprint),
+			keyIdentityKeyFingerprint:   string(participant.IdentityKeyFingerprint),
+			keySeat:                     participant.Seat,
+			keySignerID:                 participant.SignerID.String(),
+		})
+	}
+
+	file := map[string]any{
+		keyCanonicalHex: hex.EncodeToString(vault.Canonical()),
+		keyManifest: map[string]any{
+			keyAccessRule: map[string]any{
+				keyOptional:  uuidStrings(vault.AccessRule.Optional),
+				keyRequired:  uuidStrings(vault.AccessRule.Required),
+				keyThreshold: vault.AccessRule.Threshold,
+			},
+			keyChange:            string(vault.Change),
+			keyCreatedAtUnixMs:   vault.CreatedAtUnixMs,
+			keyExpiresAtUnixMs:   vault.ExpiresAtUnixMs,
+			keyParticipants:      participants,
+			keyPreviousVaultHash: vault.PreviousVaultHash,
+			keySequence:          vault.Sequence,
+			keyVaultID:           vault.VaultID.String(),
+			keyVersion:           vault.Version,
+		},
+		keyNote:      noteVaultManifestV2,
+		keyVaultHash: vault.Hash(),
+	}
+
+	return marshalVector(file)
+}
+
 // buildAccountManifestVector produces account_manifest.json: the demo
 // account inside the vault of vault_manifest.json.
 func buildAccountManifestVector() ([]byte, error) {
@@ -201,6 +240,56 @@ func buildAttestationVector() ([]byte, error) {
 	}
 
 	return marshalVector(file)
+}
+
+// buildKeyAttestationVector produces key_attestation.json: the owner's key
+// attestation of the demo account on its seat, for a key that came out of
+// the key generation, and the owner's attestation of the same key restored
+// at the next key epoch, which names the certificate it continues.
+func buildKeyAttestationVector() ([]byte, error) {
+	attestation, err := demoOwnerKeyAttestation()
+	if err != nil {
+		return nil, err
+	}
+
+	restored, err := demoOwnerRestoredKeyAttestation()
+	if err != nil {
+		return nil, err
+	}
+
+	file := map[string]any{
+		keyKeyAttestation:         keyAttestationRecord(attestation),
+		keyRestoredKeyAttestation: keyAttestationRecord(restored),
+		keyNote:                   noteKeyAttestation,
+		keyWarning:                warningTestSeed,
+	}
+
+	return marshalVector(file)
+}
+
+// keyAttestationRecord is one key attestation of key_attestation.json,
+// signed by the demo owner.
+func keyAttestationRecord(attestation *artifacts.KeyAttestation) map[string]any {
+	return map[string]any{
+		keyAccountID:            attestation.AccountID.String(),
+		keyAccountManifestHash:  attestation.AccountManifestHash,
+		keyAddress:              attestation.Address,
+		keyAttemptID:            attestation.AttemptID.String(),
+		keyBaseCertificateHash:  attestation.BaseCertificateHash,
+		keyCanonicalHex:         hex.EncodeToString(attestation.Canonical()),
+		keyCreatedAtUnixMs:      attestation.CreatedAtUnixMs,
+		keyDomain:               string(canonical.DomainKeyAttestation),
+		keyIdentityPublicKeyHex: hex.EncodeToString(attestation.IdentityPublicKey),
+		keyIdentitySignatureHex: hex.EncodeToString(attestation.IdentitySignature),
+		keyKeyEpoch:             attestation.KeyEpoch,
+		keyOrigin:               string(attestation.Origin),
+		keyOwnPublicShareHex:    hex.EncodeToString(attestation.OwnPublicShare),
+		keyPublicKeyHex:         hex.EncodeToString(attestation.PublicKey),
+		keySeat:                 attestation.Seat,
+		keySeedHex:              seededHex(demoOwnerSeed),
+		keySignerID:             attestation.SignerID.String(),
+		keyVersion:              attestation.Version,
+	}
 }
 
 // ownerActivationAttestation finds the owner's attestation among the first
@@ -392,6 +481,75 @@ func buildCertificateVector() ([]byte, error) {
 	}
 
 	return marshalVector(file)
+}
+
+// buildCertificateV2Vector produces certificate_v2.json: the layout-2 demo
+// certificate's own summary fields, its lineage by vault hash, its key
+// attestations by holder, seat, share and origin, the activation tests by
+// the values that identify them, and the exact canonical bytes and hash.
+func buildCertificateV2Vector() ([]byte, error) {
+	cert, err := demoCertificateV2()
+	if err != nil {
+		return nil, err
+	}
+
+	lineage := make([]string, 0, len(cert.Lineage))
+	for _, entry := range cert.Lineage {
+		lineage = append(lineage, entry.Manifest.Hash())
+	}
+
+	holdings := make([]map[string]any, 0, len(cert.KeyAttestations))
+	for _, attestation := range cert.KeyAttestations {
+		holdings = append(holdings, map[string]any{
+			keyOrigin:            string(attestation.Origin),
+			keyOwnPublicShareHex: hex.EncodeToString(attestation.OwnPublicShare),
+			keySeat:              attestation.Seat,
+			keySignerID:          attestation.SignerID.String(),
+		})
+	}
+
+	acceptanceSigners := make([]string, 0, len(cert.Acceptances))
+	for _, acceptance := range cert.Acceptances {
+		acceptanceSigners = append(acceptanceSigners, acceptance.SignerID.String())
+	}
+
+	file := map[string]any{
+		keyAcceptanceSignerIDs:     acceptanceSigners,
+		keyAccountID:               cert.AccountID.String(),
+		keyAccountManifestHash:     cert.AccountManifestHash,
+		keyActivationTests:         activationTestRecords(cert),
+		keyAddress:                 cert.Address,
+		keyCanonicalHex:            hex.EncodeToString(cert.Canonical()),
+		keyCertificateHash:         cert.Hash(),
+		keyCreatedAtUnixMs:         cert.CreatedAtUnixMs,
+		keyDKGAttemptID:            cert.DKGAttemptID.String(),
+		keyDomain:                  string(canonical.DomainAccountCertificate),
+		keyKeyAttestations:         holdings,
+		keyKeyEpoch:                cert.KeyEpoch,
+		keyLineageVaultHashes:      lineage,
+		keyNote:                    noteCertificateV2,
+		keyPreviousCertificateHash: cert.PreviousCertificateHash,
+		keyPublicKeyHex:            hex.EncodeToString(cert.PublicKey),
+		keyVaultHash:               cert.VaultHash,
+		keyVersion:                 cert.Version,
+	}
+
+	return marshalVector(file)
+}
+
+// activationTestRecords lists a certificate's activation tests by the values
+// that identify them.
+func activationTestRecords(cert *artifacts.AccountCertificate) []map[string]any {
+	records := make([]map[string]any, 0, len(cert.ActivationTests))
+	for _, test := range cert.ActivationTests {
+		records = append(records, map[string]any{
+			keyChallengeHash:   test.ChallengeHash,
+			keyQuorumSignerIDs: uuidStrings(test.QuorumSignerIDs),
+			keySignatureHex:    hex.EncodeToString(test.Signature),
+		})
+	}
+
+	return records
 }
 
 // buildCertificateAcceptanceVector produces certificate_acceptance.json: the

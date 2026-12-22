@@ -291,3 +291,41 @@ func subsetOf(b, a accessrule.Quorum) bool {
 
 	return true
 }
+
+// The smallest signing set is the size every minimal quorum shares: all
+// required signers plus exactly Threshold optional ones.
+func TestMinSigningSetSize(t *testing.T) {
+	t.Parallel()
+
+	fixedIDs := func(from, n int) []accessrule.SignerID {
+		out := make([]accessrule.SignerID, n)
+		for i := range out {
+			out[i] = uuid.MustParse("019d0000-0000-7000-8000-000000000000")
+			out[i][15] = byte(from + i + 1)
+		}
+
+		return out
+	}
+
+	cases := []struct {
+		r    accessrule.Rule
+		want int
+	}{
+		{accessrule.Rule{Optional: fixedIDs(0, 3), Threshold: 2}, 2},                           // 2 of 3
+		{accessrule.Rule{Required: fixedIDs(0, 1), Optional: fixedIDs(1, 2), Threshold: 1}, 2}, // required + 1 of 2
+		{accessrule.Rule{Optional: fixedIDs(0, 5), Threshold: 3}, 3},                           // 3 of 5
+		{accessrule.Rule{Required: fixedIDs(0, 2)}, 2},                                         // 2 of 2
+		{accessrule.Rule{Optional: fixedIDs(0, 4), Threshold: 2}, 2},                           // 2 of 4
+	}
+
+	for _, tc := range cases {
+		require.Equal(t, tc.want, tc.r.MinSigningSetSize())
+
+		quorums, err := tc.r.MinimalQuorums()
+		require.NoError(t, err)
+
+		for _, q := range quorums {
+			require.Len(t, q, tc.want, "every minimal quorum has the smallest signing set's size")
+		}
+	}
+}

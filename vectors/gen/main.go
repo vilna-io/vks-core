@@ -12,7 +12,7 @@
 //
 //	//go:generate go run ./gen -out ../testdata/vectors
 //
-// It covers exactly the twenty-two root files vectors_test.go inventories. The
+// It covers exactly the thirty-one root files vectors_test.go inventories. The
 // family modules carry their own vectors under their own testdata trees, and
 // the root cannot import the families (see artifacts/evm_stub_test.go), so
 // their regeneration belongs to their own modules, not here.
@@ -56,7 +56,7 @@ func main() {
 }
 
 // buildAll runs every producer and pairs its output with the file name it
-// owns. The list is the generator's own inventory: twenty-two producers, one per
+// owns. The list is the generator's own inventory: thirty-one producers, one per
 // committed file, no more and no fewer.
 func buildAll() ([]vectorFile, error) {
 	producers := []struct {
@@ -68,16 +68,24 @@ func buildAll() ([]vectorFile, error) {
 		{"activation_challenge.json", buildActivationChallengeVector},
 		{"attestation.json", buildAttestationVector},
 		{"audit_event.json", buildAuditVector},
+		{"backup_attestation.json", buildBackupAttestationVector},
 		{"canonical.json", buildCanonicalVector},
 		{"certificate.json", buildCertificateVector},
 		{"certificate_acceptance.json", buildCertificateAcceptanceVector},
 		{"certificate_file.json", buildCertificateFileVector},
+		{"certificate_v2.json", buildCertificateV2Vector},
+		{"certificate_v2_successor.json", buildCertificateV2SuccessorVector},
 		{"envelope.json", buildEnvelopeVector},
 		{"enrollment_challenge.json", buildEnrollmentVector},
 		{"hello.json", buildHelloVector},
 		{"identity.json", buildIdentityVector},
+		{"key_attestation.json", buildKeyAttestationVector},
 		{"keyprofile.json", buildKeyprofileVector},
+		{"recovery_key.json", buildRecoveryKeyVector},
 		{"secp256k1.json", buildSecp256k1Vector},
+		{"share_backup.json", buildShareBackupVector},
+		{"share_restore_attestation.json", buildShareRestoreAttestationVector},
+		{"share_restore_part.json", buildShareRestorePartVector},
 		{"support_policy.json", buildSupportPolicyVector},
 		{"support_refusal.json", buildSupportRefusalVector},
 		{"transaction_approval.json", buildApprovalVector},
@@ -85,6 +93,7 @@ func buildAll() ([]vectorFile, error) {
 		{"tx_intent.json", buildIntentVector},
 		{"vault_acceptance.json", buildVaultAcceptanceVector},
 		{"vault_manifest.json", buildVaultManifestVector},
+		{"vault_manifest_v2.json", buildVaultManifestV2Vector},
 	}
 
 	files := make([]vectorFile, 0, len(producers))

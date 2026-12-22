@@ -40,6 +40,20 @@ func TestCheck01VaultManifestValidFailsOnAVaultRuleNobodyCanSatisfy(t *testing.T
 	requireCheckFails(t, cert, "vault manifest is valid")
 }
 
+// TestCheck01VaultManifestValidFailsOnALayout2Vault keeps a layout-1
+// certificate from carrying a vault manifest of the other layout, even one
+// valid in its own right and correctly hashed.
+func TestCheck01VaultManifestValidFailsOnALayout2Vault(t *testing.T) {
+	t.Parallel()
+
+	cert := demoCertificate(t)
+	cert.VaultManifest = demoVaultV2()
+	require.NoError(t, cert.VaultManifest.Validate())
+	cert.VaultHash = cert.VaultManifest.Hash()
+
+	requireCheckFails(t, cert, "vault manifest is valid")
+}
+
 func TestCheck02VaultHashMatchesFailsOnAnotherVaultsHash(t *testing.T) {
 	t.Parallel()
 

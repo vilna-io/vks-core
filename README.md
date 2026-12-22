@@ -48,14 +48,17 @@ its dependency versions; `go.work` is only for local development.
 ## Packages
 
 - [canonical](canonical/README.md): positional encoding and domain-separated hashes.
-- [artifacts](artifacts/README.md): manifests, attestations, certificates and transaction records.
+- [artifacts](artifacts/README.md): manifests, vault versions and their lineage,
+  attestations, certificates, recovery keys, share backups, restore artifacts
+  and transaction records.
 - [identity](identity/README.md): Ed25519 identity keys and signatures.
 - [accessrule](accessrule/README.md): bounded access structures and minimal quorums.
 - [protocol](protocol/README.md): typed protocol vocabulary and format mappings.
 - [keyprofile](keyprofile/README.md): suite-specific key and signature validation.
 - [support](support/README.md): release versions, capabilities, the signed
   support policy and the signed refusal.
-- [envelope](envelope/README.md): authenticated, encrypted MPC messages.
+- [envelope](envelope/README.md): authenticated, encrypted MPC messages and
+  restore parts.
 - [secp256k1](secp256k1/README.md): strict DER, low-S validation and parity recovery.
 - [chain](chain/README.md): explicit family composition and signing plans.
 - [EVM](chain/evm/README.md), [Tron](chain/tron/README.md) and
@@ -74,11 +77,13 @@ re-encode or normalize signed data before verification or storage. The
 [envelope](envelope/README.md) signature covers the header and the HPKE body.
 [secp256k1](secp256k1/README.md) verification rejects high-S signatures.
 Offline certificate verification, described in [artifacts](artifacts/README.md),
-proves internal consistency and not that the participants exist.
+proves internal consistency and not that the participants exist. A verified
+vault lineage does not authenticate its first version, and a confirmed backup
+round does not mean that every seat can be restored.
 
 Each signed format has a list of supported layouts. A decoder or `Verify`
-refuses any other layout. Today the hello bodies are layout 2 and every other
-format is layout 1. A format gains a second layout as a separate file with its
+refuses any other layout. Hello bodies are layout 2; vault manifests and
+account certificates have layouts 1 and 2; every other format is layout 1. A format gains a second layout as a separate file with its
 own vectors, and that file is removed when the layout stops being supported.
 
 Every produced artifact needs a reproducible vector. Owning tests compare exact

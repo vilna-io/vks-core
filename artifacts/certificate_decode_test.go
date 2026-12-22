@@ -68,8 +68,9 @@ func TestDecodeAccountCertificateRejects(t *testing.T) {
 	t.Run("foreign certificate version", func(t *testing.T) {
 		t.Parallel()
 
+		// Layout 2 is supported; the next layout is not.
 		foreign := demoCertificate(t)
-		foreign.Version = 2
+		foreign.Version = 3
 
 		_, err := artifacts.DecodeAccountCertificate(foreign.Canonical())
 		require.ErrorIs(t, err, artifacts.ErrUnsupported)
@@ -79,7 +80,19 @@ func TestDecodeAccountCertificateRejects(t *testing.T) {
 		t.Parallel()
 
 		foreign := demoCertificate(t)
-		foreign.VaultManifest.Version = 2
+		foreign.VaultManifest.Version = 3
+
+		_, err := artifacts.DecodeAccountCertificate(foreign.Canonical())
+		require.ErrorIs(t, err, artifacts.ErrUnsupported)
+	})
+
+	t.Run("layout-2 nested vault manifest", func(t *testing.T) {
+		t.Parallel()
+
+		foreign := demoCertificate(t)
+		foreign.VaultManifest = demoVaultV2()
+		require.Equal(t, uint64(2), foreign.VaultManifest.Version)
+		foreign.VaultHash = foreign.VaultManifest.Hash()
 
 		_, err := artifacts.DecodeAccountCertificate(foreign.Canonical())
 		require.ErrorIs(t, err, artifacts.ErrUnsupported)
