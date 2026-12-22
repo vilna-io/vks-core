@@ -48,6 +48,7 @@ const (
 	keySeedHex                  = "seed_hex"
 	keyDKGAttestation           = "dkg_attestation"
 	keyKeyAttestation           = "key_attestation"
+	keyRestoredKeyAttestation   = "restored_key_attestation"
 	keyOwnPublicShareHex        = "own_public_share_hex"
 	keyOrigin                   = "origin"
 	keyBaseCertificateHash      = "base_certificate_hash"

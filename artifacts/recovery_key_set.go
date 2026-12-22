@@ -42,6 +42,10 @@ type RecoveryKeySetEntry struct {
 //
 // The entries are the leaves of the backup's access structure: each leaf is
 // named by its Seat and encrypted to its PublicKey.
+//
+// Only a set returned by NewRecoveryKeySet has been checked against a vault
+// version and its keys' signatures. A value built by hand, or read from
+// elsewhere, has not: its Hash is the hash of whatever it holds.
 type RecoveryKeySet struct {
 	VaultID   uuid.UUID
 	VaultHash string

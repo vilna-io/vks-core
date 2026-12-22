@@ -196,24 +196,17 @@ func (c *AccountCertificate) checkAcceptanceSignaturesVerifyV2() Check {
 // lineageNotContinuous is what checks 17 to 19 report when the lineage does
 // not hold together: they judge versions only once check 16's continuity
 // part has found every one of them valid and linked to the one before.
-func (c *AccountCertificate) lineageNotContinuous() string {
-	err := verifyLineageContinuity(c.Lineage)
-	if err != nil {
-		return "not evaluated: the lineage is not continuous (check 16)"
-	}
-
-	return ""
-}
+const lineageNotContinuous = "not evaluated: the lineage is not continuous (check 16)"
 
 // checkLineageContinuous is check 16: the lineage is continuous from its
-// first version (VerifyLineage's continuity part), and its last version is
-// exactly the certificate's vault manifest.
-func (c *AccountCertificate) checkLineageContinuous() Check {
+// first version (VerifyLineage's continuity part, whose result is
+// continuity), and its last version is exactly the certificate's vault
+// manifest.
+func (c *AccountCertificate) checkLineageContinuous(continuity error) Check {
 	const name = "lineage is continuous from depth zero to this vault"
 
-	err := verifyLineageContinuity(c.Lineage)
-	if err != nil {
-		return Check{name, false, err.Error()}
+	if continuity != nil {
+		return Check{name, false, continuity.Error()}
 	}
 
 	last := c.Lineage[len(c.Lineage)-1].Manifest
@@ -228,29 +221,32 @@ func (c *AccountCertificate) checkLineageContinuous() Check {
 // checkLineageAccepted is check 17: every layout-2 version of the lineage
 // carries a verified acceptance by each of its participants
 // (VerifyLineage's acceptances part).
-func (c *AccountCertificate) checkLineageAccepted() Check {
-	return c.lineagePartCheck("every lineage version was accepted by all its participants", verifyLineageAcceptances)
+func (c *AccountCertificate) checkLineageAccepted(continuity error) Check {
+	return c.lineagePartCheck("every lineage version was accepted by all its participants",
+		continuity, verifyLineageAcceptances)
 }
 
 // checkLineageInvariants is check 18: every version of the lineage is a
 // valid successor of the one before it (VerifyLineage's invariants part):
 // same seats, seat rule and participant count, and the other conditions of
 // CheckSuccessor.
-func (c *AccountCertificate) checkLineageInvariants() Check {
-	return c.lineagePartCheck("lineage versions keep seats, seat rule and participant count", verifyLineageInvariants)
+func (c *AccountCertificate) checkLineageInvariants(continuity error) Check {
+	return c.lineagePartCheck("lineage versions keep seats, seat rule and participant count",
+		continuity, verifyLineageInvariants)
 }
 
 // checkLineageFresh is check 19: no version of the lineage puts on a seat a
 // holder that, or a key of which, an earlier version named, other than the
 // unchanged holder of that seat (VerifyLineage's freshness part).
-func (c *AccountCertificate) checkLineageFresh() Check {
-	return c.lineagePartCheck("new holders are fresh across the lineage", verifyLineageFreshness)
+func (c *AccountCertificate) checkLineageFresh(continuity error) Check {
+	return c.lineagePartCheck("new holders are fresh across the lineage", continuity, verifyLineageFreshness)
 }
 
-// lineagePartCheck runs one lineage part after continuity holds.
-func (c *AccountCertificate) lineagePartCheck(name string, part func([]LineageEntry) error) Check {
-	if detail := c.lineageNotContinuous(); detail != "" {
-		return Check{name, false, detail}
+// lineagePartCheck runs one lineage part when continuity, the result of the
+// continuity part, is nil.
+func (c *AccountCertificate) lineagePartCheck(name string, continuity error, part func([]LineageEntry) error) Check {
+	if continuity != nil {
+		return Check{name, false, lineageNotContinuous}
 	}
 
 	err := part(c.Lineage)

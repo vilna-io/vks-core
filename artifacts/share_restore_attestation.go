@@ -109,8 +109,9 @@ func (a *ShareRestoreAttestation) Canonical() []byte {
 }
 
 // Verify checks, in this order: the layout (ErrUnsupported); a non-nil
-// vault, account, attempt and signer id; well-formed account manifest and
-// backup hashes; a valid seat name; a Refusal that is empty or one of the
+// vault, account, attempt and signer id; a key epoch of at least 1, since a
+// restore continues a certificate and an account's first certificate is at
+// epoch 0; well-formed account manifest and backup hashes; a valid seat name; a Refusal that is empty or one of the
 // three codes; that an empty Refusal comes with an own public share that is
 // a compressed point on secp256k1 and a refusal with no share; and that
 // a.IdentitySignature stands over a.Canonical() under pub
@@ -156,6 +157,9 @@ func (a *ShareRestoreAttestation) validateFields() error {
 		return fmt.Errorf("%w: restore attestation attempt_id is required", ErrInvalid)
 	case a.SignerID == uuid.Nil:
 		return fmt.Errorf("%w: restore attestation signer_id is required", ErrInvalid)
+	case a.KeyEpoch == 0:
+		return fmt.Errorf("%w: restore attestation key_epoch 0 is the epoch of an account's first certificate",
+			ErrInvalid)
 	case !validCanonicalHash(a.AccountManifestHash):
 		return fmt.Errorf("%w: restore attestation account_manifest_hash is not a well-formed hash", ErrInvalid)
 	case !validCanonicalHash(a.BackupHash):

@@ -18,8 +18,11 @@ import (
 // This file holds AccountCertificate.Verify's fifteen layout-1 checks and the
 // per-check detail helpers both layouts share, split out of certificate.go for size.
 // certificate.go keeps the type, its Canonical/Hash encoding and the
-// Verify/VerifyDraft dispatch; nothing here changes what a check reads or
-// what a detail says.
+// Verify/VerifyDraft dispatch. The check names are those of the first
+// layout. Some details differ from it: check 1 names the supported
+// certificate layouts and refuses layout-2 fields and a layout-2 vault
+// manifest, and the acceptance-signature detail no longer assumes the
+// identity key comes from a DKG attestation.
 
 // challengeHashPrefix is the required prefix of an ActivationTest's
 // ChallengeHash, matching ActivationChallenge.Hash's own formatting.

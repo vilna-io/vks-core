@@ -39,9 +39,19 @@ import (
 //     seat records. A layout-1 predecessor records no own public shares, so
 //     there is nothing to compare and the check passes.
 //
+// An own public share is each holder's own signed claim about its share.
+// This function checks only that a seat's share stays the same between the
+// two certificates; it cannot tell whether a claimed share is the one the
+// holder actually holds.
+//
+// Two different successors of one predecessor, on sibling vault versions of
+// the same depth, can each pass against it. Choosing between them is the
+// caller's job.
+//
 // Each check is evaluated on its own, whatever the others found. A nil
-// certificate, a nil key attestation and a seat without a key attestation
-// fail the checks that read them.
+// certificate fails every check. A nil key attestation fails "both
+// certificates verify", since Verify refuses it; the origin and own-share
+// checks skip it, and fail only for a seat left with no key attestation.
 func VerifySuccessor(prev, next *AccountCertificate, set chain.Set) VerifyResult {
 	return VerifyResult{Checks: []Check{
 		checkBothCertificatesVerify(prev, next, set),

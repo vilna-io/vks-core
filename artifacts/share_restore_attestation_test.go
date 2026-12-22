@@ -125,6 +125,9 @@ func TestShareRestoreAttestationRejects(t *testing.T) {
 			a.BackupHash = upperHash(a.BackupHash)
 		},
 		"bad seat": func(a *artifacts.ShareRestoreAttestation) { a.Seat = upperSeat(a.Seat) },
+		// A restore continues a certificate, so it is never at the epoch of
+		// an account's first one.
+		"key epoch 0": func(a *artifacts.ShareRestoreAttestation) { a.KeyEpoch = 0 },
 	} {
 		fields := demoRestoreAttestationFields(t)
 		mutate(&fields)

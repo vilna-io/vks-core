@@ -276,7 +276,7 @@ type VerifyResult struct {
 
 // OK reports whether every check passed. An empty Checks list is never OK:
 // VerifyResult{}'s zero value would otherwise report OK() == true, making an
-// empty check list indistinguishable from fifteen passes.
+// empty check list indistinguishable from a full list of passes.
 func (r VerifyResult) OK() bool {
 	if len(r.Checks) == 0 {
 		return false

@@ -21,9 +21,11 @@ const (
 // x³+7 a square. It is for per-participant public shares; account public keys
 // keep the single uncompressed encoding ValidatePublicKey accepts.
 //
-// Length and prefix are checked here rather than left to the parser, which
-// also takes the uncompressed and hybrid 65-byte forms: a share has one
-// encoding, and it is this one.
+// The parser also takes the uncompressed and hybrid 65-byte forms. The
+// length check is what keeps them out: a share has one encoding, and it is
+// this one. The prefix check is a guard the parser already covers, since it
+// refuses a 33-byte input whose prefix is not 0x02 or 0x03; it is kept so the
+// refusal names the prefix.
 func ValidateCompressedPoint(b []byte) error {
 	if len(b) != CompressedPublicKeySize {
 		return fmt.Errorf("%w: point has length %d, want %d (SEC1 compressed)",

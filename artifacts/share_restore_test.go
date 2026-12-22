@@ -343,8 +343,6 @@ func TestShareRestorePartVerifyRejects(t *testing.T) {
 		"nil message id":     func(p *artifacts.ShareRestorePart) { p.Part.Header.MessageID = uuid.Nil },
 		"empty suite":        func(p *artifacts.ShareRestorePart) { p.Part.Header.Suite = "" },
 		"expiry at creation": func(p *artifacts.ShareRestorePart) { p.Part.Header.ExpiresAtUnixMs = p.CreatedAtUnixMs },
-		"header layout":      func(p *artifacts.ShareRestorePart) { p.Part.Header.Version = 2 },
-		"header protocol":    func(p *artifacts.ShareRestorePart) { p.Part.Header.ProtocolVersion = 9 },
 		"refusal together with part": func(p *artifacts.ShareRestorePart) {
 			p.Refusal, p.RecipientSignerID = artifacts.RestoreRefusalNoSeat, uuid.Nil
 		},
@@ -363,6 +361,13 @@ func TestShareRestorePartVerifyRejects(t *testing.T) {
 		"malformed backup hash":    func(p *artifacts.ShareRestorePart) { p.BackupHash = upperHash(p.BackupHash) },
 		"malformed manifest hash": func(p *artifacts.ShareRestorePart) {
 			p.AccountManifestHash, p.Part.Header.AccountManifestHash = "", ""
+		},
+		// A restore continues a certificate, so it is never at the epoch of
+		// an account's first one.
+		"key epoch 0": func(p *artifacts.ShareRestorePart) { p.KeyEpoch, p.Part.Header.KeyEpoch = 0, 0 },
+		"refusal at key epoch 0": func(p *artifacts.ShareRestorePart) {
+			p.Part, p.RecipientSignerID, p.Refusal = nil, uuid.Nil, artifacts.RestoreRefusalNoSeat
+			p.KeyEpoch = 0
 		},
 		"nil vault":   func(p *artifacts.ShareRestorePart) { p.VaultID = uuid.Nil },
 		"nil account": func(p *artifacts.ShareRestorePart) { p.AccountID, p.Part.Header.AccountID = uuid.Nil, uuid.Nil },
@@ -389,6 +394,21 @@ func TestShareRestorePartVerifyRejects(t *testing.T) {
 	p := demoRestorePart(t, demoOwnerID())
 	p.Version = 2
 	require.ErrorIs(t, p.Verify(ownerPub), artifacts.ErrUnsupported)
+
+	// An envelope header of another layout or signer protocol is reported as
+	// the decoder reports it.
+	for name, mutate := range map[string]func(*artifacts.ShareRestorePart){
+		"header layout":   func(p *artifacts.ShareRestorePart) { p.Part.Header.Version = 2 },
+		"header protocol": func(p *artifacts.ShareRestorePart) { p.Part.Header.ProtocolVersion = 9 },
+	} {
+		p := demoRestorePart(t, demoOwnerID())
+		mutate(p)
+		resignRestorePart(t, p, ownerPriv)
+
+		err := p.Verify(ownerPub)
+		require.ErrorIs(t, err, artifacts.ErrUnsupported, name)
+		require.NotErrorIs(t, err, artifacts.ErrInvalid, name)
+	}
 
 	var none *artifacts.ShareRestorePart
 	require.ErrorIs(t, none.Verify(ownerPub), artifacts.ErrInvalid)
@@ -578,6 +598,12 @@ func TestDecodeShareRestorePartRejects(t *testing.T) {
 	unknownHeader := withEnvelope(func(e *envelope.Envelope) { e.Header.Version = 2 })
 	_, err = artifacts.DecodeShareRestorePart(unknownHeader)
 	require.ErrorIs(t, err, artifacts.ErrUnsupported, "unknown envelope header layout")
+	require.NotErrorIs(t, err, artifacts.ErrInvalid, "unknown envelope header layout")
+
+	unknownProtocol := withEnvelope(func(e *envelope.Envelope) { e.Header.ProtocolVersion = 9 })
+	_, err = artifacts.DecodeShareRestorePart(unknownProtocol)
+	require.ErrorIs(t, err, artifacts.ErrUnsupported, "unknown envelope signer protocol")
+	require.NotErrorIs(t, err, artifacts.ErrInvalid, "unknown envelope signer protocol")
 }
 
 // demoRestoreContext is the newcomer's context for the demo restore.

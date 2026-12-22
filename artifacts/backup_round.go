@@ -291,13 +291,22 @@ func checkBackupCertificate(b *ShareBackup, cert *AccountCertificate) error {
 }
 
 // checkRecordedOwnShare compares b's own public share with the one cert
-// records for b's seat. A layout-1 certificate records none. A layout-2
-// certificate records one in the key attestation of each seat, looked up by
-// seat; a missing record, or any record for the seat with other bytes, is
-// refused. Nil attestations are skipped.
+// records for b's seat. A layout-1 certificate records none, so there is
+// nothing to compare. A layout-2 certificate records one in the key
+// attestation of each seat, looked up by seat; a missing record, or any
+// record for the seat with other bytes, is refused. Nil attestations are
+// skipped. Any other layout is refused with ErrUnsupported.
+//
+// The record's signer is not compared with the seat's holder here: the
+// certificate's own verification binds each key attestation to the seat its
+// signer holds, and verifying the certificate is the caller's duty.
 func checkRecordedOwnShare(b *ShareBackup, cert *AccountCertificate) error {
-	if cert.Version != AccountCertificateVersion2 {
+	switch cert.Version {
+	case AccountCertificateVersion1:
 		return nil
+	case AccountCertificateVersion2:
+	default:
+		return fmt.Errorf("%w: account certificate layout %d", ErrUnsupported, cert.Version)
 	}
 
 	recorded := false

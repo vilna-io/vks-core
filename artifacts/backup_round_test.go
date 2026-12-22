@@ -544,6 +544,14 @@ func certificateCases(t *testing.T) map[string]backupCheck {
 					return a.Seat == demoSeat(1)
 				})
 			}), artifacts.ErrInvalid),
+		"a certificate of an unknown layout": call(
+			ownerCopy(t, demoVaultV2(), ownerScalar), demoVaultV2(),
+			func() *artifacts.AccountCertificate {
+				c := *cert
+				c.Version = artifacts.AccountCertificateVersion2 + 1
+
+				return &c
+			}(), artifacts.ErrUnsupported),
 		"a nil key attestation beside the seat's record": call(
 			ownerCopy(t, demoVaultV2(), ownerScalar), demoVaultV2(),
 			withKeyAttestations(cert, func(list []*artifacts.KeyAttestation) []*artifacts.KeyAttestation {

@@ -674,6 +674,12 @@ func TestRecoveryKeyVectorFileReproducesTheEncoding(t *testing.T) {
 		require.Equal(t, rec.CanonicalHex, hex.EncodeToString(got.Canonical()))
 		require.Equal(t, rec.SignatureHex, hex.EncodeToString(got.IdentitySignature))
 		require.NoError(t, got.Verify(pub))
+
+		decoded, err := artifacts.DecodeRecoveryKey(mustDecodeHex(t, rec.CanonicalHex))
+		require.NoError(t, err)
+
+		decoded.IdentitySignature = got.IdentitySignature
+		require.Equal(t, got, decoded, "the vector's canonical bytes decode to the key they encode")
 		require.Equal(t, demoRecoveryKey(t, got.SignerID, 1, []uint64{1}), got,
 			"the vector records the keys this package's fixtures build")
 

@@ -180,11 +180,12 @@ const (
 		"attestation of the activation self-test the quorode {owner, limits} performed over the " +
 		"challenge in activation_challenge.json."
 
-	noteKeyAttestation = "The owner's key attestation of the demo account: the account key, the seat " +
-		"its share is bound to, the public part of that share (a compressed secp256k1 point) and how " +
-		"the share was obtained. A key from the key generation names no base certificate. " +
-		"The artifacts test rebuilds the attestation from these fields and verifies these exact bytes " +
-		"and signature."
+	noteKeyAttestation = "Two records of the owner's key attestation of the demo account: the account " +
+		"key, the seat its share is bound to, the public part of that share (a compressed secp256k1 " +
+		"point) and how the share was obtained. The first is a key from the key generation and names no " +
+		"base certificate; the second is the same share restored at key epoch 1 and names the layout-2 " +
+		"demo certificate it continues. The artifacts test rebuilds each attestation from its fields " +
+		"and verifies these exact bytes and signatures."
 
 	noteAuditEvent = "Three links of one signer's chain: initialisation (about neither a vault nor " +
 		"an account), an invitation (about a vault), and a successful ceremony (about both). " +
@@ -637,6 +638,46 @@ func demoOwnerKeyAttestation() (*artifacts.KeyAttestation, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("demo key attestation: %w", err)
+	}
+
+	return attestation, nil
+}
+
+// demoOwnerRestoredKeyAttestation is the owner's attestation of the demo
+// account's key at key epoch 1, its share of seat 1 restored for the key of
+// the layout-2 demo certificate, which it names as its base.
+func demoOwnerRestoredKeyAttestation() (*artifacts.KeyAttestation, error) {
+	const restoredKeyEpoch = 1
+
+	base, err := demoCertificateV2()
+	if err != nil {
+		return nil, err
+	}
+
+	account := base.AccountManifest
+	account.KeyEpoch = restoredKeyEpoch
+
+	_, priv := seededIdentity(demoOwnerSeed)
+
+	attestation, err := artifacts.NewKeyAttestation(priv, artifacts.KeyAttestation{
+		Version:             artifacts.KeyAttestationVersion,
+		AccountID:           mustParseUUID(demoAccountIDString),
+		AccountManifestHash: account.Hash(),
+		KeyEpoch:            restoredKeyEpoch,
+		AttemptID:           mustParseUUID(demoAttemptIDString),
+		PublicKey:           mustHex(dkgPublicKeyHex),
+		Address:             demoAddress,
+		SignerID:            mustParseUUID(demoOwnerIDString),
+		Seat:                demoSeat(1),
+		OwnPublicShare:      demoOwnerPublicShare(),
+		Origin:              artifacts.KeyOriginRestored,
+		BaseCertificateHash: base.Hash(),
+		IdentityPublicKey:   nil,
+		CreatedAtUnixMs:     demoCreatedAtUnixMs,
+		IdentitySignature:   nil,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("demo restored key attestation: %w", err)
 	}
 
 	return attestation, nil

@@ -171,6 +171,67 @@ func TestVerifySuccessorAcceptsAChainOfTwo(t *testing.T) {
 	}, origins, "the second step restores only the seat it replaces")
 }
 
+// TestVerifySuccessorAcceptsASuccessorTwoVersionsDeeper: the account's key
+// is carried straight from the vault's first version to its third; two
+// seats changed holder in between and both are restored.
+func TestVerifySuccessorAcceptsASuccessorTwoVersionsDeeper(t *testing.T) {
+	t.Parallel()
+
+	prev := demoCertificateV2(t)
+	entries, keys := demoLineage(t, 2)
+	next := demoSuccessorCertificate(t, prev, entries, keys, nil)
+
+	require.Len(t, prev.Lineage, 1)
+	require.Len(t, next.Lineage, 3)
+	requireSuccessorOK(t, artifacts.VerifySuccessor(prev, next, verifySet()))
+
+	origins := map[string]artifacts.KeyOrigin{}
+	for _, a := range next.KeyAttestations {
+		origins[a.Seat] = a.Origin
+	}
+
+	require.Equal(t, map[string]artifacts.KeyOrigin{
+		demoSeat(1): artifacts.KeyOriginCarried,
+		demoSeat(2): artifacts.KeyOriginRestored,
+		demoSeat(3): artifacts.KeyOriginRestored,
+	}, origins)
+}
+
+// TestVerifySuccessorAcceptsAHolderChangedTwice: between the two
+// certificates seat demoSeat(2) changed holder twice. Only the holder of the
+// successor's version attests the seat, and its share is restored.
+func TestVerifySuccessorAcceptsAHolderChangedTwice(t *testing.T) {
+	t.Parallel()
+
+	const seedBase = 0x50
+
+	prev := demoCertificateV2(t)
+	entries, keys := buildLineage(t, demoVaultV2(), 2, demoSeat(2), demoSeat(2), seedBase)
+	next := demoSuccessorCertificate(t, prev, entries, keys, nil)
+
+	requireSuccessorOK(t, artifacts.VerifySuccessor(prev, next, verifySet()))
+
+	original, ok := prev.VaultManifest.HolderOf(demoSeat(2))
+	require.True(t, ok)
+	between, ok := entries[1].Manifest.HolderOf(demoSeat(2))
+	require.True(t, ok)
+	final, ok := next.VaultManifest.HolderOf(demoSeat(2))
+	require.True(t, ok)
+	require.NotEqual(t, original.SignerID, between.SignerID)
+	require.NotEqual(t, between.SignerID, final.SignerID)
+
+	for _, a := range next.KeyAttestations {
+		if a.Seat != demoSeat(2) {
+			require.Equal(t, artifacts.KeyOriginCarried, a.Origin, "seat %q", a.Seat)
+
+			continue
+		}
+
+		require.Equal(t, final.SignerID, a.SignerID)
+		require.Equal(t, artifacts.KeyOriginRestored, a.Origin)
+	}
+}
+
 // TestVerifySuccessorRefusesASiblingLineage: the predecessor's vault went
 // V0 → V1a, the successor's V0 → V1b → V2, where V1b replaced another seat
 // than V1a did. Each certificate is valid on its own, the successor names

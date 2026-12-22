@@ -76,13 +76,16 @@ func (c *AccountCertificate) draftChecksV2(set chain.Set) []Check {
 }
 
 // lineageChecksV2 is checks 16 through 20 of a layout-2 certificate: the
-// lineage and the seats its key attestations name.
+// lineage and the seats its key attestations name. The lineage's continuity
+// is computed once here and handed to the checks that read it.
 func (c *AccountCertificate) lineageChecksV2() []Check {
+	continuity := verifyLineageContinuity(c.Lineage)
+
 	return []Check{
-		c.checkLineageContinuous(),
-		c.checkLineageAccepted(),
-		c.checkLineageInvariants(),
-		c.checkLineageFresh(),
+		c.checkLineageContinuous(continuity),
+		c.checkLineageAccepted(continuity),
+		c.checkLineageInvariants(continuity),
+		c.checkLineageFresh(continuity),
 		c.checkKeyAttestationSeatsAndOrigins(),
 	}
 }

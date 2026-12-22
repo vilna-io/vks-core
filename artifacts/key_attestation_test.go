@@ -363,6 +363,7 @@ type keyAttestationVectorFile struct {
 	Warning        string                     `json:"warning"`
 	Note           string                     `json:"note"`
 	KeyAttestation keyAttestationVectorRecord `json:"key_attestation"`
+	Restored       keyAttestationVectorRecord `json:"restored_key_attestation"`
 }
 
 type keyAttestationVectorRecord struct {
@@ -398,7 +399,23 @@ func TestKeyAttestationVectorFileReproducesTheEncoding(t *testing.T) {
 	decoder.DisallowUnknownFields()
 	require.NoError(t, decoder.Decode(&file))
 
-	rec := file.KeyAttestation
+	got := reproduceKeyAttestationRecord(t, file.KeyAttestation)
+	require.Equal(t, demoKeyAttestation(t, demoOwnerID(), demoSeat(1), artifacts.KeyOriginDKG, ""), got,
+		"the vector records the owner's attestation this package's fixtures build")
+
+	restored := reproduceKeyAttestationRecord(t, file.Restored)
+	require.Equal(t, artifacts.KeyOriginRestored, restored.Origin)
+	require.NotEmpty(t, restored.BaseCertificateHash, "a restored share names the certificate it continues")
+	require.Positive(t, restored.KeyEpoch, "a restored share belongs to a later key epoch")
+	require.Equal(t, got.OwnPublicShare, restored.OwnPublicShare, "restoring a share keeps its public part")
+}
+
+// reproduceKeyAttestationRecord rebuilds one vector record from its fields
+// and requires the recorded bytes and signature, a decode of those bytes
+// equal to the rebuilt value, and a signature that verifies.
+func reproduceKeyAttestationRecord(t *testing.T, rec keyAttestationVectorRecord) *artifacts.KeyAttestation {
+	t.Helper()
+
 	require.Equal(t, "VKS_KEY_ATTESTATION_V1", rec.Domain)
 	require.Equal(t, artifacts.KeyAttestationVersion, rec.Version)
 
@@ -424,6 +441,12 @@ func TestKeyAttestationVectorFileReproducesTheEncoding(t *testing.T) {
 	require.Equal(t, rec.CanonicalHex, hex.EncodeToString(got.Canonical()))
 	require.Equal(t, rec.SignatureHex, hex.EncodeToString(got.IdentitySignature))
 	require.NoError(t, got.Verify(pub, suiteProfile(t)))
-	require.Equal(t, demoKeyAttestation(t, demoOwnerID(), demoSeat(1), artifacts.KeyOriginDKG, ""), got,
-		"the vector records the owner's attestation this package's fixtures build")
+
+	decoded, err := artifacts.DecodeKeyAttestation(mustDecodeHex(t, rec.CanonicalHex))
+	require.NoError(t, err)
+
+	decoded.IdentitySignature = got.IdentitySignature
+	require.Equal(t, got, decoded)
+
+	return got
 }

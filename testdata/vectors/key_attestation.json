@@ -19,6 +19,26 @@
     "signer_id": "019d0000-0000-7000-8000-000000000001",
     "version": 1
   },
-  "note": "The owner's key attestation of the demo account: the account key, the seat its share is bound to, the public part of that share (a compressed secp256k1 point) and how the share was obtained. A key from the key generation names no base certificate. The artifacts test rebuilds the attestation from these fields and verifies these exact bytes and signature.",
+  "note": "Two records of the owner's key attestation of the demo account: the account key, the seat its share is bound to, the public part of that share (a compressed secp256k1 point) and how the share was obtained. The first is a key from the key generation and names no base certificate; the second is the same share restored at key epoch 1 and names the layout-2 demo certificate it continues. The artifacts test rebuilds each attestation from its fields and verifies these exact bytes and signatures.",
+  "restored_key_attestation": {
+    "account_id": "019d0000-0000-7000-8000-0000000000a1",
+    "account_manifest_hash": "sha256:a11d9dd6689b5d0375cbddf6d07f1de3eb28e34e5e823f2ae284591e626776ec",
+    "address": "0x7E5F4552091A69125d5DfCb7b8C2659029395Bdf",
+    "attempt_id": "019d0000-0000-7000-8000-0000000000b1",
+    "base_certificate_hash": "sha256:fb5982b0437180977e9cf83739b3d81734f34108c423c3f807428879757065bd",
+    "canonical_hex": "0e08000000000000000110019d00000000700080000000000000a1477368613235363a6131316439646436363839623564303337356362646466366430376631646533656232386533346535653832336632616532383435393165363236373736656308000000000000000110019d00000000700080000000000000b1410479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b82a30783745354634353532303931413639313235643544664362376238433236353930323933393542646610019d00000000700080000000000000013175726e3a766b733a736561743a30313964303030302d303030302d373030302d383030302d3030303030303063303030312102c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee508726573746f726564477368613235363a6662353938326230343337313830393737653963663833373339623364383137333466333431303863343233633366383037343238383739373537303635626420d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c977873708000001941f297c00",
+    "created_at_unix_ms": 1735689600000,
+    "domain": "VKS_KEY_ATTESTATION_V1",
+    "identity_public_key_hex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+    "identity_signature_hex": "0b88eb55efd7e744846c27b5b46457a7ddf28036343158f4862ceb0f75f3552665a38202fcfdaa00d4cf551368de1954f8473aef3a55db3580a542fb9702cd08",
+    "key_epoch": 1,
+    "origin": "restored",
+    "own_public_share_hex": "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+    "public_key_hex": "0479be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8",
+    "seat": "urn:vks:seat:019d0000-0000-7000-8000-0000000c0001",
+    "seed_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "signer_id": "019d0000-0000-7000-8000-000000000001",
+    "version": 1
+  },
   "warning": "The seed below is a TEST key. It exists so this vector is reproducible; it is not, and must never become, a key any deployment uses."
 }

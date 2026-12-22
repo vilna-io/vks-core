@@ -244,39 +244,52 @@ func buildAttestationVector() ([]byte, error) {
 
 // buildKeyAttestationVector produces key_attestation.json: the owner's key
 // attestation of the demo account on its seat, for a key that came out of
-// the key generation.
+// the key generation, and the owner's attestation of the same key restored
+// at the next key epoch, which names the certificate it continues.
 func buildKeyAttestationVector() ([]byte, error) {
 	attestation, err := demoOwnerKeyAttestation()
 	if err != nil {
 		return nil, err
 	}
 
+	restored, err := demoOwnerRestoredKeyAttestation()
+	if err != nil {
+		return nil, err
+	}
+
 	file := map[string]any{
-		keyKeyAttestation: map[string]any{
-			keyAccountID:            attestation.AccountID.String(),
-			keyAccountManifestHash:  attestation.AccountManifestHash,
-			keyAddress:              attestation.Address,
-			keyAttemptID:            attestation.AttemptID.String(),
-			keyBaseCertificateHash:  attestation.BaseCertificateHash,
-			keyCanonicalHex:         hex.EncodeToString(attestation.Canonical()),
-			keyCreatedAtUnixMs:      attestation.CreatedAtUnixMs,
-			keyDomain:               string(canonical.DomainKeyAttestation),
-			keyIdentityPublicKeyHex: hex.EncodeToString(attestation.IdentityPublicKey),
-			keyIdentitySignatureHex: hex.EncodeToString(attestation.IdentitySignature),
-			keyKeyEpoch:             attestation.KeyEpoch,
-			keyOrigin:               string(attestation.Origin),
-			keyOwnPublicShareHex:    hex.EncodeToString(attestation.OwnPublicShare),
-			keyPublicKeyHex:         hex.EncodeToString(attestation.PublicKey),
-			keySeat:                 attestation.Seat,
-			keySeedHex:              seededHex(demoOwnerSeed),
-			keySignerID:             attestation.SignerID.String(),
-			keyVersion:              attestation.Version,
-		},
-		keyNote:    noteKeyAttestation,
-		keyWarning: warningTestSeed,
+		keyKeyAttestation:         keyAttestationRecord(attestation),
+		keyRestoredKeyAttestation: keyAttestationRecord(restored),
+		keyNote:                   noteKeyAttestation,
+		keyWarning:                warningTestSeed,
 	}
 
 	return marshalVector(file)
+}
+
+// keyAttestationRecord is one key attestation of key_attestation.json,
+// signed by the demo owner.
+func keyAttestationRecord(attestation *artifacts.KeyAttestation) map[string]any {
+	return map[string]any{
+		keyAccountID:            attestation.AccountID.String(),
+		keyAccountManifestHash:  attestation.AccountManifestHash,
+		keyAddress:              attestation.Address,
+		keyAttemptID:            attestation.AttemptID.String(),
+		keyBaseCertificateHash:  attestation.BaseCertificateHash,
+		keyCanonicalHex:         hex.EncodeToString(attestation.Canonical()),
+		keyCreatedAtUnixMs:      attestation.CreatedAtUnixMs,
+		keyDomain:               string(canonical.DomainKeyAttestation),
+		keyIdentityPublicKeyHex: hex.EncodeToString(attestation.IdentityPublicKey),
+		keyIdentitySignatureHex: hex.EncodeToString(attestation.IdentitySignature),
+		keyKeyEpoch:             attestation.KeyEpoch,
+		keyOrigin:               string(attestation.Origin),
+		keyOwnPublicShareHex:    hex.EncodeToString(attestation.OwnPublicShare),
+		keyPublicKeyHex:         hex.EncodeToString(attestation.PublicKey),
+		keySeat:                 attestation.Seat,
+		keySeedHex:              seededHex(demoOwnerSeed),
+		keySignerID:             attestation.SignerID.String(),
+		keyVersion:              attestation.Version,
+	}
 }
 
 // ownerActivationAttestation finds the owner's attestation among the first

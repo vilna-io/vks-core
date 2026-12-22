@@ -386,11 +386,13 @@ func encodeRestoreEnvelope(env *envelope.Envelope) []byte {
 }
 
 // Verify checks, in this order: the layout (ErrUnsupported); a non-nil
-// vault, account, attempt and issuer id; well-formed account manifest and
-// backup hashes; a valid seat name; that exactly one of a known refusal and
+// vault, account, attempt and issuer id; a key epoch of at least 1, since a
+// restore continues a certificate and an account's first certificate is at
+// epoch 0; well-formed account manifest and backup hashes; a valid seat name; that exactly one of a known refusal and
 // a part is present; for a refusal, a nil recipient; for a part, a non-nil
 // recipient other than the issuer, an envelope header of the supported
-// layout and signer protocol filled exactly as NewShareRestorePart fills it
+// layout and signer protocol (ErrUnsupported otherwise, as
+// DecodeShareRestorePart reports it) filled exactly as NewShareRestorePart fills it
 // (see there), an encapsulation of 32 bytes, a ciphertext of 17 to
 // MaxRestorePartBytes+16 bytes and a 64-byte sender signature; and that
 // p.IdentitySignature stands over p.Canonical() under issuer
@@ -488,6 +490,8 @@ func (p *ShareRestorePart) checkBinding() error {
 		return fmt.Errorf("%w: restore part attempt_id is required", ErrInvalid)
 	case p.IssuerSignerID == uuid.Nil:
 		return fmt.Errorf("%w: restore part issuer_signer_id is required", ErrInvalid)
+	case p.KeyEpoch == 0:
+		return fmt.Errorf("%w: restore part key_epoch 0 is the epoch of an account's first certificate", ErrInvalid)
 	case !validCanonicalHash(p.AccountManifestHash):
 		return fmt.Errorf("%w: restore part account_manifest_hash is not a well-formed hash", ErrInvalid)
 	case !validCanonicalHash(p.BackupHash):
@@ -524,7 +528,7 @@ func (p *ShareRestorePart) checkEnvelope() error {
 	h := p.Part.Header
 	if h.Version != envelope.HeaderVersion || !protocol.SupportsSignerProtocol(h.ProtocolVersion) {
 		return fmt.Errorf("%w: restore part envelope header layout %d protocol %d",
-			ErrInvalid, h.Version, h.ProtocolVersion)
+			ErrUnsupported, h.Version, h.ProtocolVersion)
 	}
 
 	err := p.checkHeaderFilling(h)

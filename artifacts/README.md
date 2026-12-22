@@ -246,13 +246,15 @@ under the identity key that version records, and names the round's vault,
 version hash, round and key set; and the account certificate names the copy's
 account and vault and gives the seat to the same signer. A layout-2 certificate
 must record an own public share for the seat equal to the copy's; a layout-1
-certificate records none. The result holds only for a certificate the caller
+certificate records none; another layout is `ErrUnsupported`. The result holds only for a certificate the caller
 verified and chose: which certificate is current, its verification and its
 place on the account's chain stay with the caller.
 
 A `ShareRestorePart` is an issuer's signed answer to a request to help restore
 a seat: its decryption part of the seat's backup, sealed so that only the
-seat's new holder can open it, or a refusal. The issuer evaluates the refusal
+seat's new holder can open it, or a refusal. A restore continues an existing
+certificate, so restore parts and restore attestations name a key epoch of at
+least 1; an account's first certificate is at epoch 0. The issuer evaluates the refusal
 conditions in this order, before decrypting anything, and the first that holds
 gives the code:
 
@@ -283,7 +285,8 @@ suite, the issuer as sender, the derived recipient, round and sequence 0, the
 part's creation time and the request's deadline. `Verify` refuses a header
 whose account, manifest, epoch, attempt, parties, counters or creation time
 differ from the part's, whose suite is unknown or whose deadline is not after
-its creation; it does not open the envelope. `Open` opens the envelope with
+its creation; it does not open the envelope. A header of another layout or
+signer protocol is `ErrUnsupported`, in `Verify` and in the decoder. `Open` opens the envelope with
 `envelope.OpenRestorePart`, so a round message never opens as a restore part.
 
 A `ShareRestoreAttestation` is the new holder's signed statement that its share
