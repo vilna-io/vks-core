@@ -44,6 +44,9 @@ func TestDomainsAreExactlyTheV1Set(t *testing.T) {
 		"VKS_SHARE_BACKUP_HASH_V1",
 		"VKS_SHARE_BACKUP_LABEL_V1",
 		"VKS_BACKUP_ATTESTATION_V1",
+		"VKS_RESTORE_PART_ENVELOPE_V1",
+		"VKS_SHARE_RESTORE_PART_V1",
+		"VKS_SHARE_RESTORE_ATTESTATION_V1",
 	}
 
 	require.ElementsMatch(t, want, canonical.Domains())

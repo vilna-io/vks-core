@@ -30,6 +30,14 @@ const (
 	DomainShareBackupHash   Domain = "VKS_SHARE_BACKUP_HASH_V1"
 	DomainShareBackupLabel  Domain = "VKS_SHARE_BACKUP_LABEL_V1"
 	DomainBackupAttestation Domain = "VKS_BACKUP_ATTESTATION_V1"
+	// DomainRestorePartEnvelope is the domain of the sender signature of
+	// an envelope that carries a restore part, and the first field of its
+	// HPKE info. It differs from DomainRelayEnvelope so that a restore part
+	// never opens as a round message and a round message never opens as a
+	// restore part.
+	DomainRestorePartEnvelope     Domain = "VKS_RESTORE_PART_ENVELOPE_V1"
+	DomainShareRestorePart        Domain = "VKS_SHARE_RESTORE_PART_V1"
+	DomainShareRestoreAttestation Domain = "VKS_SHARE_RESTORE_ATTESTATION_V1"
 )
 
 // Domains lists every registered separator. Adding or changing one changes
@@ -62,5 +70,8 @@ func Domains() []Domain {
 		DomainShareBackupHash,
 		DomainShareBackupLabel,
 		DomainBackupAttestation,
+		DomainRestorePartEnvelope,
+		DomainShareRestorePart,
+		DomainShareRestoreAttestation,
 	}
 }
