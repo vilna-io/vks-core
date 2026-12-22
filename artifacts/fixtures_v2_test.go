@@ -11,6 +11,7 @@ import (
 
 	"github.com/vilna-io/vks-core/accessrule"
 	"github.com/vilna-io/vks-core/artifacts"
+	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/envelope"
 	"github.com/vilna-io/vks-core/identity"
 )
@@ -292,4 +293,268 @@ func requireRule(t *testing.T, err error, want artifacts.SuccessorRule) {
 	require.ErrorAs(t, err, &se)
 	require.Equal(t, want, se.Rule, "%v", err)
 	require.ErrorIs(t, err, artifacts.ErrInvalid)
+}
+
+// signedLineage is a vault lineage together with the identity private key of
+// every holder any of its versions ever named.
+type signedLineage struct {
+	entries []artifacts.LineageEntry
+	keys    map[uuid.UUID]identity.PrivateKey
+}
+
+// lineageOf pairs entries with keys.
+func lineageOf(entries []artifacts.LineageEntry, keys map[uuid.UUID]identity.PrivateKey) signedLineage {
+	return signedLineage{entries: entries, keys: keys}
+}
+
+// returningHolderChainOn is the four-version demo lineage in which the
+// demo limits signer, which left seat demoSeat(2) at depth 1, returns at
+// depth 3 on seat. Every version is accepted by all its holders, and every
+// neighbouring pair passes CheckSuccessor: only freshness across the whole
+// lineage refuses it.
+func returningHolderChainOn(t *testing.T, seat string) signedLineage {
+	t.Helper()
+
+	entries, keys := demoLineage(t, 2)
+	former := demoVaultV2().Participants[1]
+	require.Equal(t, demoLimitsID(), former.SignerID)
+
+	third := replaceWith(t, entries[2].Manifest, seat, former)
+	require.NoError(t, artifacts.CheckSuccessor(entries[2].Manifest, third), "the neighbour check alone passes")
+
+	chain := append(slices.Clone(entries),
+		artifacts.LineageEntry{Manifest: third, Acceptances: acceptAll(t, third, keys)})
+
+	return lineageOf(chain, keys)
+}
+
+// returningHolderChain is returningHolderChainOn the holder's own former
+// seat, demoSeat(2).
+func returningHolderChain(t *testing.T) signedLineage {
+	t.Helper()
+
+	return returningHolderChainOn(t, demoSeat(2))
+}
+
+// certV2Spec says how certificateFromSpec builds a layout-2 certificate.
+// The zero value of every optional field keeps the honest default.
+type certV2Spec struct {
+	lineage signedLineage
+	// signingKeys signs the key attestations, activation attestations and
+	// acceptances; nil means the lineage's keys.
+	signingKeys map[uuid.UUID]identity.PrivateKey
+	keyEpoch    uint64
+	// previous is the certificate's PreviousCertificateHash, and the base of
+	// every attestation whose origin is not dkg.
+	previous string
+	origin   artifacts.KeyOrigin
+	// editHeader runs on the certificate after its header is filled in and
+	// before anything is signed over it, so every signature binds the edit.
+	editHeader func(c *artifacts.AccountCertificate)
+	// editAttestation runs on each key attestation before it is signed.
+	editAttestation func(i int, a *artifacts.KeyAttestation)
+	draft           bool
+}
+
+// dkgSpec is the spec of a fresh account's first certificate over l.
+func dkgSpec(l signedLineage) certV2Spec {
+	return certV2Spec{
+		lineage: l, signingKeys: nil, keyEpoch: 0, previous: "", origin: artifacts.KeyOriginDKG,
+		editHeader: nil, editAttestation: nil, draft: false,
+	}
+}
+
+// carriedSpec is the spec of a later certificate over l at key epoch 1 whose
+// holders all carry their shares from the certificate previous.
+func carriedSpec(l signedLineage, previous string) certV2Spec {
+	spec := dkgSpec(l)
+	spec.keyEpoch = 1
+	spec.previous = previous
+	spec.origin = artifacts.KeyOriginCarried
+
+	return spec
+}
+
+// certificateFromSpec builds a complete, correctly signed layout-2
+// certificate of the demo account whose version is the last lineage entry:
+// one key attestation per holder on its seat (own share (i+2)·G for
+// participant i), one activation test per minimal quorum and, unless the
+// spec is a draft, one acceptance per holder.
+func certificateFromSpec(t *testing.T, spec certV2Spec) *artifacts.AccountCertificate {
+	t.Helper()
+
+	keys := spec.signingKeys
+	if keys == nil {
+		keys = spec.lineage.keys
+	}
+
+	cert := certificateV2Header(t, spec)
+	if spec.editHeader != nil {
+		spec.editHeader(cert)
+	}
+
+	for i, participant := range cert.VaultManifest.Participants {
+		seat, _ := cert.VaultManifest.SeatOf(participant.SignerID)
+
+		base := spec.previous
+		if spec.origin == artifacts.KeyOriginDKG {
+			base = ""
+		}
+
+		a := &artifacts.KeyAttestation{
+			Version: artifacts.KeyAttestationVersion, AccountID: cert.AccountID,
+			AccountManifestHash: cert.AccountManifestHash, KeyEpoch: cert.KeyEpoch, AttemptID: cert.DKGAttemptID,
+			PublicKey: freshAccountPub(t), Address: cert.Address, SignerID: participant.SignerID, Seat: seat,
+			OwnPublicShare: ownShare(t, int64(i+2)), Origin: spec.origin, BaseCertificateHash: base,
+			IdentityPublicKey: nil, CreatedAtUnixMs: demoCreatedAtUnixMs, IdentitySignature: nil,
+		}
+		if spec.editAttestation != nil {
+			spec.editAttestation(i, a)
+		}
+
+		signKeyAttestationWith(t, a, keys[a.SignerID])
+		cert.KeyAttestations = append(cert.KeyAttestations, a)
+	}
+
+	quorums, err := cert.VaultManifest.AccessRule.MinimalQuorums()
+	require.NoError(t, err)
+
+	for i, quorum := range quorums {
+		cert.ActivationTests = append(cert.ActivationTests, demoActivationTest(t, cert, keys, i, quorum))
+	}
+
+	if !spec.draft {
+		cert.Acceptances = acceptCertificate(t, cert, keys)
+	}
+
+	return cert
+}
+
+// certificateV2Header fills in everything of a layout-2 certificate that
+// nothing is signed over yet.
+func certificateV2Header(t *testing.T, spec certV2Spec) *artifacts.AccountCertificate {
+	t.Helper()
+
+	require.NotEmpty(t, spec.lineage.entries)
+
+	vault := spec.lineage.entries[len(spec.lineage.entries)-1].Manifest
+	account := demoAccountManifestFor(vault.Hash())
+	account.KeyEpoch = spec.keyEpoch
+
+	return &artifacts.AccountCertificate{
+		Version:                 artifacts.AccountCertificateVersion2,
+		AccountID:               demoAccountID(),
+		VaultManifest:           vault,
+		VaultHash:               vault.Hash(),
+		AccountManifest:         account,
+		AccountManifestHash:     account.Hash(),
+		KeyEpoch:                account.KeyEpoch,
+		DKGAttemptID:            demoAttemptID(),
+		PublicKey:               freshAccountPub(t),
+		Address:                 demoAddress,
+		DKGAttestations:         nil,
+		ActivationTests:         nil,
+		Acceptances:             nil,
+		CreatedAtUnixMs:         demoCreatedAtUnixMs,
+		KeyAttestations:         nil,
+		PreviousCertificateHash: spec.previous,
+		Lineage:                 slices.Clone(spec.lineage.entries),
+	}
+}
+
+// signKeyAttestationWith embeds priv's public key in a and signs a's
+// canonical bytes with priv, without validating anything, so a test can
+// produce a correctly signed attestation of a hostile value.
+func signKeyAttestationWith(t *testing.T, a *artifacts.KeyAttestation, priv identity.PrivateKey) {
+	t.Helper()
+
+	require.NotNil(t, priv, "no identity key for signer %s", a.SignerID)
+
+	a.Version = artifacts.KeyAttestationVersion
+	a.IdentityPublicKey = publicOf(t, priv)
+
+	sig, err := identity.Sign(priv, canonical.DomainKeyAttestation, a.Canonical())
+	require.NoError(t, err)
+
+	a.IdentitySignature = sig
+}
+
+// acceptCertificate signs one acceptance per holder of cert's version over
+// cert's own hash.
+func acceptCertificate(
+	t *testing.T, cert *artifacts.AccountCertificate, keys map[uuid.UUID]identity.PrivateKey,
+) []*artifacts.CertificateAcceptance {
+	t.Helper()
+
+	certHash := cert.Hash()
+	acceptances := make([]*artifacts.CertificateAcceptance, 0, len(cert.VaultManifest.Participants))
+
+	for _, participant := range cert.VaultManifest.Participants {
+		acc, err := artifacts.NewCertificateAcceptance(keys[participant.SignerID], artifacts.CertificateAcceptance{
+			Version:             0,
+			SignerID:            participant.SignerID,
+			AccountID:           cert.AccountID,
+			AccountManifestHash: cert.AccountManifestHash,
+			KeyEpoch:            cert.KeyEpoch,
+			CertificateHash:     certHash,
+			CreatedAtUnixMs:     demoCreatedAtUnixMs,
+			IdentitySignature:   nil,
+		})
+		require.NoError(t, err)
+
+		acceptances = append(acceptances, acc)
+	}
+
+	return acceptances
+}
+
+// certificateOverLineage is a fresh account's complete, signed first
+// certificate whose version is the last entry of l.
+func certificateOverLineage(t *testing.T, l signedLineage) *artifacts.AccountCertificate {
+	t.Helper()
+
+	return certificateFromSpec(t, dkgSpec(l))
+}
+
+// demoCertificateV2Draft is demoCertificateV2 without its acceptances.
+func demoCertificateV2Draft(t *testing.T) *artifacts.AccountCertificate {
+	t.Helper()
+
+	spec := dkgSpec(lineageOf(demoLineage(t, 0)))
+	spec.draft = true
+
+	return certificateFromSpec(t, spec)
+}
+
+// demoCertificateV2 is the demo account's layout-2 certificate over the
+// demo vault's first layout-2 version: three key attestations from the key
+// generation, one activation test per minimal quorum, three acceptances. The
+// vector file certificate_v2.json records it.
+func demoCertificateV2(t *testing.T) *artifacts.AccountCertificate {
+	t.Helper()
+
+	return certificateOverLineage(t, lineageOf(demoLineage(t, 0)))
+}
+
+// demoCertificateV2OverFormat1 is a new account in an existing layout-1
+// vault, certified in layout 2: the lineage is the layout-1 demo vault alone,
+// with no acceptances, and every seat is derived from its holder's signer id.
+func demoCertificateV2OverFormat1(t *testing.T) *artifacts.AccountCertificate {
+	t.Helper()
+
+	return certificateOverLineage(t, lineageOf(format1Lineage(t, 0)))
+}
+
+// requireOnlyCheckFails asserts that name is the one check of cert's Verify
+// that fails.
+func requireOnlyCheckFails(t *testing.T, cert *artifacts.AccountCertificate, name string) {
+	t.Helper()
+
+	requireCheckFails(t, cert, name)
+
+	for _, c := range cert.Verify(verifySet()).Checks {
+		if c.Name != name {
+			require.True(t, c.Passed, "check %q failed as well: %s", c.Name, c.Detail)
+		}
+	}
 }

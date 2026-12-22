@@ -62,7 +62,7 @@ func demoCertificateDraft(t *testing.T) *artifacts.AccountCertificate {
 	privs := demoSignerPrivateKeys(t)
 
 	cert := &artifacts.AccountCertificate{
-		Version:             artifacts.AccountCertificateVersion,
+		Version:             artifacts.AccountCertificateVersion1,
 		AccountID:           demoAccountID(),
 		VaultManifest:       vault,
 		VaultHash:           vault.Hash(),

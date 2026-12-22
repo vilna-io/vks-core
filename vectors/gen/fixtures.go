@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"encoding/asn1"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
 
@@ -192,6 +193,11 @@ const (
 	noteCertificate = "The demo account certificate: the vault of vault_manifest.json and the account " +
 		"of account_manifest.json, both embedded in full, with one activation test per minimal " +
 		"quorum. The nested manifests are recorded in their own vector files rather than restated here."
+
+	noteCertificateV2 = "The demo account certificate in layout 2: the first version of the vault of " +
+		"vault_manifest_v2.json and the account inside it, the vault's lineage of that one version with " +
+		"every holder's acceptance, one key attestation per seat from the key generation, and one " +
+		"activation test per minimal quorum. The account's first certificate names no previous one."
 
 	noteCertificateAcceptance = "The owner's acceptance of the certificate in certificate.json. Its " +
 		"certificate_hash is that certificate's own Hash(), which exists before any acceptance " +
@@ -427,20 +433,23 @@ func demoCertificate() (*artifacts.AccountCertificate, error) {
 	privs := demoPrivateKeys()
 
 	cert := &artifacts.AccountCertificate{
-		Version:             artifacts.AccountCertificateVersion,
-		AccountID:           mustParseUUID(demoAccountIDString),
-		VaultManifest:       vault,
-		VaultHash:           vault.Hash(),
-		AccountManifest:     account,
-		AccountManifestHash: account.Hash(),
-		KeyEpoch:            account.KeyEpoch,
-		DKGAttemptID:        mustParseUUID(demoAttemptIDString),
-		PublicKey:           mustHex(dkgPublicKeyHex),
-		Address:             demoAddress,
-		DKGAttestations:     nil,
-		ActivationTests:     nil,
-		Acceptances:         nil,
-		CreatedAtUnixMs:     demoCreatedAtUnixMs,
+		Version:                 artifacts.AccountCertificateVersion1,
+		AccountID:               mustParseUUID(demoAccountIDString),
+		VaultManifest:           vault,
+		VaultHash:               vault.Hash(),
+		AccountManifest:         account,
+		AccountManifestHash:     account.Hash(),
+		KeyEpoch:                account.KeyEpoch,
+		DKGAttemptID:            mustParseUUID(demoAttemptIDString),
+		PublicKey:               mustHex(dkgPublicKeyHex),
+		Address:                 demoAddress,
+		DKGAttestations:         nil,
+		ActivationTests:         nil,
+		Acceptances:             nil,
+		CreatedAtUnixMs:         demoCreatedAtUnixMs,
+		KeyAttestations:         nil,
+		PreviousCertificateHash: "",
+		Lineage:                 nil,
 	}
 
 	for _, participant := range vault.Participants {
@@ -593,8 +602,13 @@ const demoOwnerShareScalar = 2
 // demoOwnerPublicShare is the owner's demo public share: 2·G in SEC1
 // compressed form, a point whose discrete logarithm is known.
 func demoOwnerPublicShare() []byte {
+	return demoPublicShare(demoOwnerShareScalar)
+}
+
+// demoPublicShare is k·G in SEC1 compressed form for a small scalar k.
+func demoPublicShare(k byte) []byte {
 	raw := make([]byte, secp256k1.PrivKeyBytesLen)
-	raw[len(raw)-1] = demoOwnerShareScalar
+	raw[len(raw)-1] = k
 
 	return secp256k1.PrivKeyFromBytes(raw).PubKey().SerializeCompressed()
 }
@@ -660,4 +674,136 @@ func signAccountDigest(digest [32]byte) []byte {
 	}
 
 	return der
+}
+
+// demoCertificateV2 builds the demo account's layout-2 certificate over the
+// first version of the layout-2 demo vault: the lineage of that one version
+// with every holder's acceptance, one key attestation per holder from the key
+// generation (own share (i+2)·G for participant i), one activation test per
+// minimal quorum and one acceptance per holder. It is the generator's twin of
+// the tests' demoCertificateV2.
+func demoCertificateV2() (*artifacts.AccountCertificate, error) {
+	vault := demoVaultV2()
+	privs := demoPrivateKeys()
+
+	entry, err := acceptedLineageEntry(vault, privs)
+	if err != nil {
+		return nil, err
+	}
+
+	account := demoAccountManifest()
+	account.VaultHash = vault.Hash()
+
+	cert := &artifacts.AccountCertificate{
+		Version:                 artifacts.AccountCertificateVersion2,
+		AccountID:               mustParseUUID(demoAccountIDString),
+		VaultManifest:           vault,
+		VaultHash:               vault.Hash(),
+		AccountManifest:         account,
+		AccountManifestHash:     account.Hash(),
+		KeyEpoch:                account.KeyEpoch,
+		DKGAttemptID:            mustParseUUID(demoAttemptIDString),
+		PublicKey:               mustHex(dkgPublicKeyHex),
+		Address:                 demoAddress,
+		DKGAttestations:         nil,
+		ActivationTests:         nil,
+		Acceptances:             nil,
+		CreatedAtUnixMs:         demoCreatedAtUnixMs,
+		KeyAttestations:         nil,
+		PreviousCertificateHash: "",
+		Lineage:                 []artifacts.LineageEntry{entry},
+	}
+
+	err = appendKeyAttestations(cert, privs)
+	if err != nil {
+		return nil, err
+	}
+
+	quorums, err := vault.AccessRule.MinimalQuorums()
+	if err != nil {
+		return nil, fmt.Errorf("demo access rule: %w", err)
+	}
+
+	for index, quorum := range quorums {
+		err = appendActivationTest(cert, privs, index, quorum)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	err = appendAcceptances(cert, privs)
+	if err != nil {
+		return nil, err
+	}
+
+	return cert, nil
+}
+
+// acceptedLineageEntry is version with every participant's acceptance,
+// decided 1 ms after the version opened.
+func acceptedLineageEntry(
+	version artifacts.VaultManifest, privs map[uuid.UUID]identity.PrivateKey,
+) (artifacts.LineageEntry, error) {
+	entry := artifacts.LineageEntry{Manifest: version, Acceptances: nil}
+
+	for _, participant := range version.Participants {
+		priv := privs[participant.SignerID]
+
+		acceptance, err := artifacts.NewVaultAcceptance(
+			priv, version.Hash(), participant.SignerID, artifacts.DecisionAccepted, version.CreatedAtUnixMs+1)
+		if err != nil {
+			return entry, fmt.Errorf("demo vault acceptance: %w", err)
+		}
+
+		pub, ok := ed25519.PrivateKey(priv).Public().(ed25519.PublicKey)
+		if !ok {
+			return entry, errNotEd25519
+		}
+
+		entry.Acceptances = append(entry.Acceptances, artifacts.SignedVaultDecision{
+			Acceptance:        acceptance,
+			IdentityPublicKey: identity.PublicKey(pub),
+		})
+	}
+
+	return entry, nil
+}
+
+// errNotEd25519 means an identity key's public half is not Ed25519, a
+// generator defect.
+var errNotEd25519 = errors.New("vector fixture: identity key is not ed25519")
+
+// appendKeyAttestations signs one key-generation attestation per holder of
+// cert's vault version, on its seat.
+func appendKeyAttestations(cert *artifacts.AccountCertificate, privs map[uuid.UUID]identity.PrivateKey) error {
+	const firstShareScalar = 2
+
+	for i, participant := range cert.VaultManifest.Participants {
+		seat, _ := cert.VaultManifest.SeatOf(participant.SignerID)
+
+		attestation, err := artifacts.NewKeyAttestation(privs[participant.SignerID], artifacts.KeyAttestation{
+			Version:             artifacts.KeyAttestationVersion,
+			AccountID:           cert.AccountID,
+			AccountManifestHash: cert.AccountManifestHash,
+			KeyEpoch:            cert.KeyEpoch,
+			AttemptID:           cert.DKGAttemptID,
+			PublicKey:           mustHex(dkgPublicKeyHex),
+			Address:             cert.Address,
+			SignerID:            participant.SignerID,
+			Seat:                seat,
+			OwnPublicShare:      demoPublicShare(byte(firstShareScalar + i)),
+			Origin:              artifacts.KeyOriginDKG,
+			BaseCertificateHash: "",
+			IdentityPublicKey:   nil,
+			CreatedAtUnixMs:     demoCreatedAtUnixMs,
+			IdentitySignature:   nil,
+		})
+		if err != nil {
+			return fmt.Errorf("signing demo key attestation: %w", err)
+		}
+
+		cert.KeyAttestations = append(cert.KeyAttestations, attestation)
+	}
+
+	return nil
 }

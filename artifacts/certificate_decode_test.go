@@ -68,8 +68,9 @@ func TestDecodeAccountCertificateRejects(t *testing.T) {
 	t.Run("foreign certificate version", func(t *testing.T) {
 		t.Parallel()
 
+		// Layout 2 is supported; the next layout is not.
 		foreign := demoCertificate(t)
-		foreign.Version = 2
+		foreign.Version = 3
 
 		_, err := artifacts.DecodeAccountCertificate(foreign.Canonical())
 		require.ErrorIs(t, err, artifacts.ErrUnsupported)

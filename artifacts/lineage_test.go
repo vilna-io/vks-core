@@ -246,17 +246,10 @@ func TestVerifyLineageRefusesAReturningFormerHolder(t *testing.T) {
 	t.Parallel()
 
 	// The limits seat passes from the demo limits signer to 0x41 at depth 1,
-	// the manager seat to 0x42 at depth 2.
-	entries, keys := demoLineage(t, 2)
-	former := demoVaultV2().Participants[1]
-	require.Equal(t, demoLimitsID(), former.SignerID)
-
+	// the manager seat to 0x42 at depth 2, and the demo limits signer
+	// returns at depth 3.
 	for _, seat := range []string{demoSeat(2), demoSeat(3)} { // its own former seat, then another one
-		third := replaceWith(t, entries[2].Manifest, seat, former)
-		require.NoError(t, artifacts.CheckSuccessor(entries[2].Manifest, third), "the neighbour check alone passes")
-
-		chain := append(slices.Clone(entries),
-			artifacts.LineageEntry{Manifest: third, Acceptances: acceptAll(t, third, keys)})
+		chain := returningHolderChainOn(t, seat).entries
 		requirePart(t, artifacts.VerifyLineage(chain), artifacts.LineagePartFreshness, 3)
 
 		// Continuity, acceptances and invariants all pass on this chain:
