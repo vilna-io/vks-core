@@ -165,6 +165,12 @@ type RestorePartSeal struct {
 // It proves only that the part is sealed to the key the issuer's version
 // records for the seat's holder. Whether the issuer should answer at all is
 // the RestoreRefusal conditions, which the caller evaluates first.
+//
+// It seals to the encryption key seal.Version records for the seat's
+// holder and cannot tell a version the caller has accepted from one handed
+// to it. The caller must pass its own current accepted version of the vault,
+// never a version received together with the request: that would let
+// whoever sent the request choose the key the part is sealed to.
 func NewShareRestorePart(rand io.Reader, priv identity.PrivateKey, p ShareRestorePart, seal RestorePartSeal,
 ) (*ShareRestorePart, error) {
 	holder, err := checkRestoreSeal(priv, p, seal)

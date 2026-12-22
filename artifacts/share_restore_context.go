@@ -60,7 +60,11 @@ type RestoreLeafPart struct {
 // keys), does not decide whether the parts are enough to decrypt the backup
 // (the backup's access structure does), and does not establish that the
 // backup or the account manifest are the right ones for the restore: the
-// caller chooses c from the restore request it verified. It reads no clock.
+// caller chooses c from the restore request it verified. It reads no clock
+// and does not check the expiry or message identifiers of the envelopes: a
+// part delivered twice within one attempt is the same part. The caller must
+// confirm that the account manifest the parts name belongs to the vault
+// version c.VaultHash names.
 //
 // Errors wrap ErrInvalid, ErrUnsupported for a layout this package does not
 // know, and ErrSignatureInvalid for a signature that does not verify. An
