@@ -368,3 +368,36 @@ func TestVaultManifestV1KeepsPerKindFingerprintUniqueness(t *testing.T) {
 	vault.Participants[2].EncryptionKeyFingerprint = vault.Participants[2].IdentityKeyFingerprint
 	require.NoError(t, vault.Validate())
 }
+
+func TestVaultManifestV2RequiresTheAccessRuleInCanonicalOrder(t *testing.T) {
+	t.Parallel()
+
+	unsortedOptional := demoVaultV2()
+	unsortedOptional.AccessRule.Optional = []uuid.UUID{demoManagerID(), demoLimitsID()}
+
+	unsortedRequired := vaultWithRule(t, 2, 1, 1)
+	unsortedRequired.AccessRule.Required = []uuid.UUID{
+		unsortedRequired.AccessRule.Required[1], unsortedRequired.AccessRule.Required[0],
+	}
+
+	for name, vault := range map[string]artifacts.VaultManifest{
+		"optional": unsortedOptional,
+		"required": unsortedRequired,
+	} {
+		require.ErrorIs(t, vault.Validate(), artifacts.ErrInvalid, name)
+
+		sorted := vault
+		sorted.AccessRule = vault.AccessRule.Canonicalize()
+		require.NoError(t, sorted.Validate(), name)
+		require.Equal(t, sorted.Hash(), vault.Hash(), "%s: one hash, and now one value", name)
+	}
+}
+
+func TestVaultManifestV1KeepsAcceptingAnyAccessRuleOrder(t *testing.T) {
+	t.Parallel()
+
+	vault := demoVault()
+	vault.AccessRule.Optional = []uuid.UUID{demoManagerID(), demoLimitsID()}
+	require.NoError(t, vault.Validate())
+	require.Equal(t, demoVault().Hash(), vault.Hash())
+}

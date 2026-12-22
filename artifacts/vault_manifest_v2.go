@@ -2,10 +2,12 @@ package artifacts
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
 
+	"github.com/vilna-io/vks-core/accessrule"
 	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/identity"
 )
@@ -48,7 +50,8 @@ func encodeParticipantV2(participant Participant) []byte {
 
 // validateV2 checks a layout-2 manifest: the vault id, its position in the
 // lineage, the roster as in layout 1, that every key fingerprint in the
-// version is distinct, the seats, the access rule and the window.
+// version is distinct, the seats, the order of the access rule's member
+// lists, the access rule and the window.
 func (m VaultManifest) validateV2() error {
 	if m.VaultID == uuid.Nil {
 		return fmt.Errorf("%w: vault_id is nil", ErrInvalid)
@@ -70,6 +73,11 @@ func (m VaultManifest) validateV2() error {
 	}
 
 	err = validateVaultSeats(m.Change, m.Participants)
+	if err != nil {
+		return err
+	}
+
+	err = validateRuleOrder(m.AccessRule)
 	if err != nil {
 		return err
 	}
@@ -176,4 +184,18 @@ func seatPrefixOf(seat string) string {
 	}
 
 	return signerSeatPrefix
+}
+
+// validateRuleOrder requires the access rule's Required and Optional lists in
+// the order Canonical encodes them, ascending by signer id, as the roster is.
+// Canonical sorts copies, so without this two values differing only in that
+// order would share one hash. Layout 1 does not require it, so existing
+// vaults stay valid.
+func validateRuleOrder(rule accessrule.Rule) error {
+	sorted := rule.Canonicalize()
+	if !slices.Equal(rule.Required, sorted.Required) || !slices.Equal(rule.Optional, sorted.Optional) {
+		return fmt.Errorf("%w: the access rule's member lists are not sorted by signer id", ErrInvalid)
+	}
+
+	return nil
 }

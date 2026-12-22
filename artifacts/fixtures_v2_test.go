@@ -128,9 +128,9 @@ func replaceWith(
 // deeper, naming base's hash, with the holder of each seat in bySeat replaced
 // by the given participant on the same seat. The access rule is rewritten
 // through the seat, so the new holder takes the old one's role, and the
-// participants are re-sorted by signer id. Seats are named rather than
-// indexed because that re-sorting moves participants. A layout-1 base keeps
-// its derived seats. The window opens 1 ms after base's and lasts one day.
+// participants and the rule's member lists are re-sorted by signer id.
+// Seats are named rather than indexed because that re-sorting moves
+// participants. A layout-1 base keeps its derived seats. The window opens 1 ms after base's and lasts one day.
 func replaceHolders(
 	t *testing.T, base artifacts.VaultManifest, bySeat map[string]artifacts.Participant,
 ) artifacts.VaultManifest {
@@ -180,7 +180,7 @@ func replaceHolders(
 		Required:  rename(base.AccessRule.Required),
 		Optional:  rename(base.AccessRule.Optional),
 		Threshold: base.AccessRule.Threshold,
-	}
+	}.Canonicalize()
 	next.CreatedAtUnixMs = base.CreatedAtUnixMs + 1
 	next.ExpiresAtUnixMs = next.CreatedAtUnixMs + oneDayMs
 
