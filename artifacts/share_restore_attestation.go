@@ -41,13 +41,16 @@ func restoreAttestationRefusals() []RestoreAttestationRefusal {
 // restore of its seat's share: either that the share is restored, with the
 // restored share's public part, or why it is not.
 //
-// Before attesting a restored share, the new holder checks the backup copy
-// it restores against the vault version the copy was made for, taken from
-// its own verified lineage, and against the base certificate (a check with
-// its own, later version cannot pass, since the seat's holder changed), and
-// after decrypting compares the restored share's public part with the one
-// the base certificate records for the seat (layout 2) or with the copy's
-// own public share (layout 1).
+// Before attesting a restored share, the new holder checks the copy it is
+// about to restore with CheckBackupForRound and the base certificate,
+// passing the vault version the copy names, taken from its own verified
+// lineage and never one handed over with the bundle, and the key set hash
+// the copy names. It did not build that key set, so the check shows only
+// that the copy was made for that version by that seat's holder at the
+// time. A check with its own, later version cannot pass, since the seat's
+// holder changed. After decrypting, it compares the restored share's public
+// part with the one the base certificate records for the seat (layout 2) or
+// with the copy's own public share (layout 1).
 type ShareRestoreAttestation struct {
 	Version             uint64
 	VaultID             uuid.UUID

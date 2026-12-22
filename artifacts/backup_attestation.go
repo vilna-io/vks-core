@@ -35,9 +35,14 @@ type BackupRef struct {
 //     vault and a key set it built itself;
 //   - verified each copy's ciphertext with the encryption scheme against
 //     that key set and the copy's Label;
-//   - compared each copy's own public share as CheckBackupForRound
-//     requires of its caller: with the share recorded in a layout-2
-//     certificate, or with the copies of that seat it already stores;
+//   - compared each copy's own public share: for its own seat with the
+//     share it holds, and for another seat with every copy of that seat it
+//     already stores (the comparison with a layout-2 certificate's record
+//     is made by CheckBackupForRound itself). Where it stores no copy of a
+//     seat and the certificate records no share for it, there was nothing to
+//     compare with: that share stays its holder's signed claim, and the
+//     attestation does not show that the seat can be restored to the
+//     account's key;
 //   - still holds the recovery key issue the key set names for its own
 //     seat.
 //

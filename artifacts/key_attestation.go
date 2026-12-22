@@ -50,9 +50,16 @@ const (
 //
 // The own public share is the attesting holder's signed claim; nothing here
 // checks it against the share the holder holds. Before accepting a
-// certificate, a participant compares each seat's attested own public share
-// with the copies of that seat it stores, and its own seat's with the share
-// it holds.
+// certificate, a participant compares its own seat's attested own public
+// share with the share it holds, and each other seat's with every copy of
+// that seat it already stores and, when the certificate continues a
+// layout-2 certificate, with the share that certificate records for the
+// seat (VerifySuccessor makes the latter comparison). Where it stores no
+// copy of a seat and no earlier certificate records a share for it, as in
+// an account's first certificate, there is nothing to compare with: that own
+// public share stays its holder's signed claim, and neither a verified copy
+// nor a confirmed backup round shows that the seat can be restored to the
+// account's key.
 type KeyAttestation struct {
 	Version             uint64
 	AccountID           uuid.UUID

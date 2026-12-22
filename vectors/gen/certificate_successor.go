@@ -30,7 +30,7 @@ const (
 const noteCertificateV2Successor = "Two layout-2 certificates that carry the demo account's key to a later " +
 	"vault version, each with the certificate it continues. successor continues the certificate of " +
 	"certificate_v2.json: its lineage is that certificate's version and the replacement that hands seat 2 " +
-	"to the newcomer. successor_over_layout1_root continues the layout-1 certificate of certificate.json: " +
+	"to the newcomer. successor_over_layout1_root continues the layout-1 certificate of certificate_file.json: " +
 	"its lineage starts at the layout-1 vault, which carries no acceptances, and a replacement keeps the " +
 	"derived urn:vks:signer: seats and hands the limits signer's seat to the newcomer. In both, the kept " +
 	"holders' shares are carried, the newcomer's is restored and every key attestation names the " +

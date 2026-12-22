@@ -140,9 +140,16 @@ share it held under the base certificate) or `restored` (the holder obtained
 its seat's share anew for the base certificate's key).
 `AgreeOnKeyAttestations` compares the fields that describe one key and leaves
 out those that differ between holders. An attested own public share is that
-holder's signed claim: before accepting a layout-2 certificate, a participant
-compares each seat's attested own public share with the copies of that seat it
-stores, and its own seat's with the share it holds.
+holder's signed claim, which Verify does not check. Before accepting a layout-2
+certificate, a participant compares its own seat's attested own public share
+with the share it holds, and each other seat's with every copy of that seat it
+already stores and, when the certificate continues a layout-2 certificate, with
+the share that certificate records for the seat (`VerifySuccessor` makes the
+latter comparison). Where it stores no copy of a seat and no earlier
+certificate records a share for it, as in an account's first certificate, there
+is nothing to compare with: that own public share stays its holder's signed
+claim, and neither a verified copy nor a confirmed backup round shows that the
+seat can be restored to the account's key.
 
 For layout 1, VerifyDraft runs checks 1–13 and Verify runs all 15. For layout
 2, VerifyDraft runs checks 1–13 and 16–20, and Verify runs all 20 in number
@@ -236,16 +243,27 @@ a backup's hash is never the digest its signature covers. A
 received and verified, one per seat, ascending by seat. Its signature asserts
 that the holder checked each copy with `CheckBackupForRound` against a round it
 checked itself, verified each ciphertext with the encryption scheme against the
-key set and the copy's label, compared each copy's own public share as
-described below, and still holds the recovery key issue the set names for its
-own seat. Core cannot check these.
+key set and the copy's label, compared each copy's own public share (its own
+seat's with the share it holds, another seat's with every copy of that seat it
+already stores, while `CheckBackupForRound` compares a layout-2 certificate's
+record itself), and still holds the recovery key issue the set names for its
+own seat. Core cannot check these. Where the holder stores no copy of a seat
+and the certificate records no share for it, there was nothing to compare
+with, and the attestation does not show that the seat can be restored to the
+account's key.
 
 `NewRecoveryKeySet`, `NewShareBackup`, `BackupLabel`, `ConfirmBackupRound` and
 `CheckBackupForRound` work on whatever vault version and key set they are
-given. The caller passes only its own current accepted version of the vault
-and a key set it built itself from announcements it verified, never a version
-or key set received with the request; otherwise whoever sends the request
-chooses who can decrypt the backup.
+given. A holder taking part in the round a copy belongs to passes only its own
+current accepted version of the vault and a key set it built itself from
+announcements it verified, never a version or key set received with the
+request; otherwise whoever sends the request chooses who can decrypt the
+backup. A new holder checking the copy it is about to restore with
+`CheckBackupForRound` passes instead the vault version the copy names, taken
+from its own verified lineage and never one handed over with the bundle, and
+the key set hash the copy names. It did not build that key set, so the check
+then shows only that the copy was made for that version by that seat's holder
+at the time.
 
 `ConfirmBackupRound` holds when every participant of the version, and no one
 else, signed an attestation under the identity key its fingerprint names, for
@@ -262,12 +280,17 @@ received copy: its signer holds its seat in the round's version, signed it
 under the identity key that version records, and names the round's vault,
 version hash, round and key set; and the account certificate names the copy's
 account and vault and gives the seat to the same signer. A layout-2 certificate
-must record an own public share for the seat equal to the copy's; another
-layout is `ErrUnsupported`. A layout-1 certificate records none, so the
-comparison stays with the caller: the copy's own public share must equal the
-one in every copy of that seat the caller already stores, and the caller
-verifies the ciphertext against it with the encryption scheme. Until so
-checked, a holder's own public share is that holder's signed claim. The result
+must record an own public share for the seat equal to the copy's, and the
+function compares the two itself; another layout is `ErrUnsupported`. The
+copy's own public share is its holder's signed claim. A holder compares its own
+seat's own public share with the share it holds; for another seat, the caller
+compares the copy's with every copy of that seat it already stores, and
+verifies the ciphertext against it with the encryption scheme. Where the caller
+stores no copy of the seat and the certificate records no share for it, as with
+a layout-1 certificate before the first stored copy, there is nothing to
+compare with: the own public share then stays its holder's signed claim, and
+neither a verified copy nor a confirmed round shows that the seat can be
+restored to the account's key. The result
 holds only for a certificate the caller verified and chose: which certificate
 is current, its verification and its place on the account's chain stay with
 the caller.
@@ -317,11 +340,14 @@ is restored, with the restored own public share, or why not:
 backup), `backup_invalid` (the backup does not verify or is not the one the
 restore names) or `certificate_invalid` (the base certificate does not verify,
 or the restored share is not the one it records for the seat). Before
-attesting a restored share, the new holder checks the copy against the version
-it was made for, taken from its own verified lineage, and against the base
-certificate, and after decrypting compares the restored share's public part
-with the one the base certificate records (layout 2) or the copy's own public
-share (layout 1).
+attesting a restored share, the new holder checks the copy it is about to
+restore with `CheckBackupForRound` and the base certificate, passing the vault
+version the copy names, taken from its own verified lineage and never one
+handed over with the bundle, and the key set hash the copy names. It did not
+build that key set, so the check shows only that the copy was made for that
+version by that seat's holder at the time. After decrypting, it compares the
+restored share's public part with the one the base certificate records (layout
+2) or the copy's own public share (layout 1).
 
 `RestoreContext.CheckParts(version, parts, issuerKeys)` checks a bundle of parts
 against the new holder's current final version: the version is valid, of the
@@ -375,9 +401,10 @@ returned bytes are owned copies. Clock-based freshness belongs to the caller.
 
 Use errors.Is with ErrInvalid (shape/content), ErrUnsupported (layout/profile),
 ErrSignatureInvalid (signature/attestation/audit chain) and ErrIntentInvalid
-(transaction intent). Wherever a function checks a supplied identity key
-against the fingerprint a vault version records, a well-formed key with
-another fingerprint is ErrSignatureInvalid and a malformed key is ErrInvalid.
+(transaction intent). A function that verifies a signature under a supplied
+identity key checks that key against the fingerprint a vault version records
+first: a well-formed key with another fingerprint is ErrSignatureInvalid and a
+malformed key is ErrInvalid.
 `SuccessorError` is ErrInvalid and also keeps the cause of a manifest that
 fails validation, so an unknown layout is ErrUnsupported as well. Owning vectors reproduce exact bytes, hashes, signatures
 and round trips; the vectors package checks catalog coverage in both directions.

@@ -57,6 +57,9 @@ func certificateHashOf(t *testing.T, name string) string {
 // certificate files of each record, requires them to encode back to the same
 // bytes, to verify, and the successor to pass VerifySuccessor against its
 // predecessor, which is the certificate another committed vector records.
+// The records are recorded samples: this test pins their encoding and
+// verification, and drift between them and the generator is caught by the
+// generated-files check, not here.
 func TestCertificateV2SuccessorVectorFileReproducesTheEncoding(t *testing.T) {
 	t.Parallel()
 

@@ -343,12 +343,21 @@ func (c *AccountCertificate) VerifyDraft(set chain.Set) VerifyResult {
 // lives once, in VerifyDraft, not twice.
 //
 // A layout-2 certificate runs twenty checks in number order: the fifteen in
-// their layout-2 form, then checks 16 through 20 (see verifyV2). Its own
-// public shares are each holder's signed claim: before accepting a layout-2
-// certificate, a participant compares each seat's attested own public share
-// with the copies of that seat it stores, and its own seat's with the share
-// it holds. Any other
+// their layout-2 form, then checks 16 through 20 (see verifyV2). Any other
 // version runs the layout-1 list, whose check 1 refuses it.
+//
+// A layout-2 certificate's own public shares are each holder's signed
+// claim, which Verify does not check. Before accepting a layout-2
+// certificate, a participant compares its own seat's attested own public
+// share with the share it holds, and each other seat's with every copy of
+// that seat it already stores and, when the certificate continues a
+// layout-2 certificate, with the share that certificate records for the
+// seat (VerifySuccessor makes the latter comparison). Where it stores no
+// copy of a seat and no earlier certificate records a share for it, as in
+// an account's first certificate, there is nothing to compare with: that own
+// public share stays its holder's signed claim, and neither a verified copy
+// nor a confirmed backup round shows that the seat can be restored to the
+// account's key.
 //
 // set is the chain families the verifying process serves: check 7 derives
 // the account's address through the family that serves the manifest's

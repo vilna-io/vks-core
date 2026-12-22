@@ -213,18 +213,29 @@ func checkHolderIdentityKey(participant Participant, pub identity.PublicKey) err
 //     layout-1 certificate records none, so this function has nothing to
 //     compare the copy's own public share with.
 //
-// With a layout-1 certificate the comparison stays with the caller: the
-// copy's own public share must equal the own public share in every copy of
-// that seat the caller already stores, and the caller verifies the
-// ciphertext against that own public share with the encryption scheme.
-// Until so checked, a holder's own public share is that holder's signed
-// claim.
+// The copy's own public share is its holder's signed claim. A holder
+// compares its own seat's own public share with the share it holds. For
+// another seat, the caller compares b.OwnPublicShare with every copy of that
+// seat it already stores, and the comparison with a layout-2 certificate's
+// record is the one this function makes itself; the caller also verifies
+// the ciphertext against the copy's own public share with the encryption
+// scheme. Where the caller stores no copy of the seat and the certificate
+// records no share for it, as with a layout-1 certificate before the first
+// stored copy, there is nothing to compare with: the own public share then
+// stays its holder's signed claim, and neither a verified copy nor a
+// confirmed round shows that the seat can be restored to the account's key.
 //
-// It works on whatever vault version and key set it is given. The caller
-// passes only its own current accepted version of the vault and a key set
-// it built itself with NewRecoveryKeySet from announcements it verified,
-// never a version or key set received with the request: otherwise whoever
-// sends the request chooses who can decrypt the backup.
+// It works on whatever vault version and key set it is given. A holder
+// taking part in the round the copy belongs to passes only its own current
+// accepted version of the vault and a key set it built itself with
+// NewRecoveryKeySet from announcements it verified, never a version or key
+// set received with the request: otherwise whoever sends the request
+// chooses who can decrypt the backup. A new holder checking the copy it is
+// about to restore passes instead the vault version the copy names, taken
+// from its own verified lineage and never one handed over with the bundle,
+// and the key set hash the copy names. It did not build that key set, so
+// the check then shows only that the copy was made for that version by that
+// seat's holder at the time.
 //
 // The certificate's vault version need not be the round's version: a round
 // may be made for a later version of the vault than the one the account
