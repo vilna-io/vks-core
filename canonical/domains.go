@@ -23,6 +23,13 @@ const (
 	DomainKeyAttestation        Domain = "VKS_KEY_ATTESTATION_V1"
 	DomainRecoveryKey           Domain = "VKS_RECOVERY_KEY_V1"
 	DomainRecoveryKeySet        Domain = "VKS_RECOVERY_KEY_SET_V1"
+	DomainShareBackup           Domain = "VKS_SHARE_BACKUP_V1"
+	// DomainShareBackupHash names a share backup by its hash. It differs
+	// from DomainShareBackup so that a backup's hash is never the digest its
+	// signature stands over.
+	DomainShareBackupHash   Domain = "VKS_SHARE_BACKUP_HASH_V1"
+	DomainShareBackupLabel  Domain = "VKS_SHARE_BACKUP_LABEL_V1"
+	DomainBackupAttestation Domain = "VKS_BACKUP_ATTESTATION_V1"
 )
 
 // Domains lists every registered separator. Adding or changing one changes
@@ -51,5 +58,9 @@ func Domains() []Domain {
 		DomainKeyAttestation,
 		DomainRecoveryKey,
 		DomainRecoveryKeySet,
+		DomainShareBackup,
+		DomainShareBackupHash,
+		DomainShareBackupLabel,
+		DomainBackupAttestation,
 	}
 }

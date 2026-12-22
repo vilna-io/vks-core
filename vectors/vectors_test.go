@@ -22,7 +22,7 @@
 // directory named testdata, so a test placed there would never build or run.
 //
 // The vector directory itself is generated, never hand-edited: gen/ rebuilds
-// all twenty-six files from the same constructors and literals the owning
+// all twenty-eight files from the same constructors and literals the owning
 // packages' reproduction tests use, and mise's verify task refuses a dirty
 // diff after regeneration.
 //
@@ -57,6 +57,7 @@ func wantArtifacts() []string {
 		"tx_intent", "transaction_approval", "transaction_result",
 		"audit_event", "hello", "enrollment_challenge",
 		"support_policy", "support_refusal", "recovery_key",
+		"share_backup", "backup_attestation",
 	}
 }
 
