@@ -63,6 +63,17 @@ type RecoveryKeySet struct {
 // not matter: the entries are sorted by seat, so one version and one set of
 // keys give one set and one hash, in either vault layout.
 //
+// A recovery key names its vault, not a version of it, so a key announced
+// while an earlier version of the same vault was current is accepted, as
+// long as its signer is a participant of this version and signed it with
+// the identity key whose fingerprint this version records for that signer.
+//
+// NewRecoveryKeySet does not judge freshness. Each key only has to be well
+// formed and signed; a replayed announcement whose issue is older than the
+// newest one the caller has seen from that signer passes here. Refusing it
+// is the caller's job: a backup made to a key its holder has since
+// discarded cannot be opened for that seat.
+//
 // Errors wrap ErrInvalid, ErrUnsupported for a version or key layout this
 // package does not know, and ErrSignatureInvalid for a key whose signature
 // does not verify.
