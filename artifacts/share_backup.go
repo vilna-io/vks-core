@@ -144,7 +144,8 @@ func NewShareBackup(priv identity.PrivateKey, b ShareBackup) (*ShareBackup, erro
 }
 
 // Canonical returns b's canonical encoding without IdentitySignature, which
-// stands over these bytes. The fields are encoded in declaration order.
+// stands over these bytes. The fields are encoded in declaration order. It
+// must not be called on a nil b.
 func (b *ShareBackup) Canonical() []byte {
 	return canonical.New().
 		Uint64(b.Version).
@@ -165,7 +166,8 @@ func (b *ShareBackup) Canonical() []byte {
 // Hash names the backup: domain-separated SHA-256 over Canonical under
 // canonical.DomainShareBackupHash, formatted as sha256:<lowercase hex>. The
 // domain is not the signing domain, so the hash is never the digest the
-// signature stands over. The signature is not covered.
+// signature stands over. The signature is not covered. It must not be
+// called on a nil b.
 func (b *ShareBackup) Hash() string {
 	return canonical.HashString(canonical.DomainShareBackupHash, b.Canonical())
 }

@@ -708,3 +708,22 @@ func TestRecoveryKeyVectorFileReproducesTheEncoding(t *testing.T) {
 	require.Equal(t, rec.Hash, set.Hash())
 	require.Equal(t, demoKeySetHash(t), rec.Hash, "the vector records demoKeySet")
 }
+
+// TestDecodeRecoveryKeyRefusesAnOverlongPublicKey: the decoder refuses a
+// recovery public key longer than MaxRecoveryPublicKeyBytes before copying
+// it, and still decodes one of exactly that length.
+func TestDecodeRecoveryKeyRefusesAnOverlongPublicKey(t *testing.T) {
+	t.Parallel()
+
+	key := *demoRecoveryKey(t, demoOwnerID(), 1, []uint64{1})
+
+	key.PublicKey = make([]byte, artifacts.MaxRecoveryPublicKeyBytes+1)
+	got, err := artifacts.DecodeRecoveryKey(key.Canonical())
+	require.ErrorIs(t, err, artifacts.ErrInvalid)
+	require.ErrorContains(t, err, "at most")
+	require.Nil(t, got)
+
+	key.PublicKey = make([]byte, artifacts.MaxRecoveryPublicKeyBytes)
+	_, err = artifacts.DecodeRecoveryKey(key.Canonical())
+	require.NoError(t, err)
+}

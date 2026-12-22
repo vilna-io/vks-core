@@ -450,3 +450,38 @@ func reproduceKeyAttestationRecord(t *testing.T, rec keyAttestationVectorRecord)
 
 	return got
 }
+
+func TestKeyAttestationVerifyRefusesNil(t *testing.T) {
+	t.Parallel()
+
+	var none *artifacts.KeyAttestation
+
+	pub := publicOf(t, demoSignerPrivateKeys(t)[demoOwnerID()])
+	require.ErrorIs(t, none.Verify(pub, suiteProfile(t)), artifacts.ErrInvalid)
+}
+
+// TestDecodeKeyAttestationRefusesOverlongFields: the own public share and
+// the identity public key have one length each, and the decoder refuses a
+// longer field before copying it.
+func TestDecodeKeyAttestationRefusesOverlongFields(t *testing.T) {
+	t.Parallel()
+
+	a := demoKeyAttestation(t, demoOwnerID(), demoSeat(1), artifacts.KeyOriginDKG, "")
+
+	for name, edit := range map[string]func(*artifacts.KeyAttestation){
+		"own public share":    func(a *artifacts.KeyAttestation) { a.OwnPublicShare = make([]byte, 34) },
+		"identity public key": func(a *artifacts.KeyAttestation) { a.IdentityPublicKey = make([]byte, 33) },
+	} {
+		long := *a
+		edit(&long)
+
+		got, err := artifacts.DecodeKeyAttestation(long.Canonical())
+		require.ErrorIs(t, err, artifacts.ErrInvalid, name)
+		require.ErrorContains(t, err, "at most", name)
+		require.Nil(t, got, name)
+	}
+
+	// The lengths a well-formed attestation has still decode.
+	_, err := artifacts.DecodeKeyAttestation(a.Canonical())
+	require.NoError(t, err)
+}

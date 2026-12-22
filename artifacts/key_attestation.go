@@ -111,7 +111,8 @@ func NewKeyAttestation(priv identity.PrivateKey, a KeyAttestation) (*KeyAttestat
 }
 
 // Canonical returns a's canonical encoding without IdentitySignature, which
-// stands over these bytes. The fields are encoded in declaration order.
+// stands over these bytes. The fields are encoded in declaration order. It
+// must not be called on a nil a.
 func (a *KeyAttestation) Canonical() []byte {
 	return canonical.New().
 		Uint64(a.Version).
@@ -139,12 +140,17 @@ func (a *KeyAttestation) Canonical() []byte {
 // secp256k1; that the origin is known and a base certificate hash is present
 // and well-formed exactly when the origin is not KeyOriginDKG; and that
 // a.IdentitySignature stands over a.Canonical() under pub
-// (ErrSignatureInvalid). Shape and content failures wrap ErrInvalid.
+// (ErrSignatureInvalid). Shape and content failures, and a nil a, wrap
+// ErrInvalid.
 //
 // The profile is the one the account manifest's suite selects
 // (keyprofile.For(manifest.Protocol.Suite)): an attestation that chose its
 // own profile could choose one its key happens to be well-formed under.
 func (a *KeyAttestation) Verify(pub identity.PublicKey, profile keyprofile.Profile) error {
+	if a == nil {
+		return fmt.Errorf("%w: no key attestation", ErrInvalid)
+	}
+
 	if a.Version != KeyAttestationVersion {
 		return fmt.Errorf(
 			"%w: key attestation version %d, want %d", ErrUnsupported, a.Version, KeyAttestationVersion)

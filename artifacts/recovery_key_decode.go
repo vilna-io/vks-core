@@ -12,8 +12,9 @@ const heldIssueBytes = 8
 
 // DecodeRecoveryKey reverses RecoveryKey.Canonical. It reads the layout
 // first and refuses any other with ErrUnsupported; a malformed encoding,
-// including trailing bytes and more than MaxHeldRecoveryIssues held issues,
-// wraps ErrInvalid. Retained byte slices are owned copies.
+// including trailing bytes, more than MaxHeldRecoveryIssues held issues and
+// a public key longer than MaxRecoveryPublicKeyBytes (checked before the key
+// is copied), wraps ErrInvalid. Retained byte slices are owned copies.
 //
 // IdentitySignature is nil because it signs, and is not part of, the
 // canonical bytes. Decoding does not establish validity or authenticity:
@@ -77,12 +78,10 @@ func decodeRecoveryKeyBody(dec *canonical.Decoder, key *RecoveryKey) error {
 		return fmt.Errorf("%w: reading the recovery key issue: %w", ErrInvalid, err)
 	}
 
-	raw, err := dec.Bytes()
+	key.PublicKey, err = decodeBoundedBytes(dec, "recovery public key", MaxRecoveryPublicKeyBytes)
 	if err != nil {
-		return fmt.Errorf("%w: reading the recovery public key: %w", ErrInvalid, err)
+		return err
 	}
-
-	key.PublicKey = cloneBytes(raw)
 
 	key.HeldIssues, err = decodeHeldIssues(dec)
 	if err != nil {

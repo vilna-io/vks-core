@@ -201,7 +201,7 @@ func checkDistinctRecoveryPublicKeys(entries []RecoveryKeySetEntry) error {
 
 // Canonical returns the set's canonical encoding: the layout, VaultID,
 // VaultHash, and the entries in their order, each Seat, SignerID, Issue and
-// PublicKey.
+// PublicKey. It must not be called on a nil s.
 func (s *RecoveryKeySet) Canonical() []byte {
 	return canonical.New().
 		Uint64(recoveryKeySetLayout).
@@ -220,7 +220,7 @@ func (s *RecoveryKeySet) Canonical() []byte {
 }
 
 // Hash is the set's hash: domain-separated SHA-256 over Canonical,
-// formatted as sha256:<lowercase hex>.
+// formatted as sha256:<lowercase hex>. It must not be called on a nil s.
 func (s *RecoveryKeySet) Hash() string {
 	return canonical.HashString(canonical.DomainRecoveryKeySet, s.Canonical())
 }

@@ -1,6 +1,7 @@
 package artifacts
 
 import (
+	"crypto/ed25519"
 	"fmt"
 
 	"github.com/vilna-io/vks-core/canonical"
@@ -9,8 +10,10 @@ import (
 
 // DecodeKeyAttestation reverses KeyAttestation.Canonical. It reads the
 // layout first and refuses any other with ErrUnsupported; a malformed
-// encoding, including trailing bytes, wraps ErrInvalid. Retained byte slices
-// are owned copies.
+// encoding, including trailing bytes and an own public share or identity
+// public key longer than its one valid length, wraps ErrInvalid; those two
+// lengths are checked before the bytes are copied. Retained byte slices are
+// owned copies.
 //
 // IdentitySignature is nil because it signs, and is not part of, the
 // canonical bytes. Decoding does not establish validity or authenticity:
@@ -112,12 +115,10 @@ func decodeKeyAttestationHolding(dec *canonical.Decoder, att *KeyAttestation) er
 		return fmt.Errorf("%w: reading the key attestation seat: %w", ErrInvalid, err)
 	}
 
-	raw, err := dec.Bytes()
+	att.OwnPublicShare, err = decodeBoundedBytes(dec, "key attestation own_public_share", ownPublicShareBytes)
 	if err != nil {
-		return fmt.Errorf("%w: reading own_public_share: %w", ErrInvalid, err)
+		return err
 	}
-
-	att.OwnPublicShare = cloneBytes(raw)
 
 	origin, err := dec.String()
 	if err != nil {
@@ -131,12 +132,12 @@ func decodeKeyAttestationHolding(dec *canonical.Decoder, att *KeyAttestation) er
 		return fmt.Errorf("%w: reading base_certificate_hash: %w", ErrInvalid, err)
 	}
 
-	raw, err = dec.Bytes()
+	raw, err := decodeBoundedBytes(dec, "key attestation identity public key", ed25519.PublicKeySize)
 	if err != nil {
-		return fmt.Errorf("%w: reading the key attestation identity public key: %w", ErrInvalid, err)
+		return err
 	}
 
-	att.IdentityPublicKey = identity.PublicKey(cloneBytes(raw))
+	att.IdentityPublicKey = identity.PublicKey(raw)
 
 	att.CreatedAtUnixMs, err = dec.Int64()
 	if err != nil {
@@ -144,4 +145,19 @@ func decodeKeyAttestationHolding(dec *canonical.Decoder, att *KeyAttestation) er
 	}
 
 	return nil
+}
+
+// decodeBoundedBytes reads one bytes field and refuses it, before copying,
+// when it is longer than limit.
+func decodeBoundedBytes(dec *canonical.Decoder, name string, limit int) ([]byte, error) {
+	raw, err := dec.Bytes()
+	if err != nil {
+		return nil, fmt.Errorf("%w: reading the %s: %w", ErrInvalid, name, err)
+	}
+
+	if len(raw) > limit {
+		return nil, fmt.Errorf("%w: %s has %d bytes, at most %d allowed", ErrInvalid, name, len(raw), limit)
+	}
+
+	return cloneBytes(raw), nil
 }
