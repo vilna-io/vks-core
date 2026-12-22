@@ -127,7 +127,7 @@ func (c *AccountCertificate) lineageChecksV2() []Check {
 // What the lineage cannot prove stays with the caller, as VerifyLineage
 // states: that its first version is the vault's genuine first version. A
 // certificate whose key is carried or restored names the certificate it
-// continues by hash only, and checking the two together is the caller's.
+// continues by hash only; VerifySuccessor checks the two together.
 func (c *AccountCertificate) verifyV2(set chain.Set) VerifyResult {
 	checks := c.draftChecksV2(set)
 	checks = append(checks,
