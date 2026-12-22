@@ -510,7 +510,7 @@ func certificateCases(t *testing.T) map[string]backupCheck {
 	// the owner's account in another such vault; everything but the vault
 	// matches, including the recorded own public share.
 	otherVault := func() *artifacts.AccountCertificate {
-		c := *demoCertificateV2OverFormat1(t)
+		c := *demoCertificateV2OverLayout1(t)
 		c.VaultManifest.VaultID = testUUID(t, 0x74)
 		c.VaultHash = c.VaultManifest.Hash()
 
@@ -525,7 +525,7 @@ func certificateCases(t *testing.T) map[string]backupCheck {
 		"a certificate of another vault": call(ownerCopy(t, demoVault(), ownerScalar), demoVault(), otherVault,
 			artifacts.ErrInvalid),
 		"the same seat in the certificate's own vault": call(ownerCopy(t, demoVault(), ownerScalar), demoVault(),
-			demoCertificateV2OverFormat1(t), nil),
+			demoCertificateV2OverLayout1(t), nil),
 		"an own public share the certificate does not record": call(
 			ownerCopy(t, demoVaultV2(), 9), demoVaultV2(), cert, artifacts.ErrInvalid),
 		"another holder's own public share": call(

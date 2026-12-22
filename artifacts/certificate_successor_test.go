@@ -137,11 +137,11 @@ func depthOneSuccessor(t *testing.T) successorPair {
 	return successorPair{prev: prev, next: demoSuccessorCertificate(t, prev, entries, keys, nil)}
 }
 
-func TestVerifySuccessorAcceptsAFormat1Predecessor(t *testing.T) {
+func TestVerifySuccessorAcceptsALayout1Predecessor(t *testing.T) {
 	t.Parallel()
 
 	prev := demoCertificate(t)
-	entries, keys := format1Lineage(t, 1)
+	entries, keys := layout1Lineage(t, 1)
 	next := demoSuccessorCertificate(t, prev, entries[:2], keys, nil)
 
 	requireSuccessorOK(t, artifacts.VerifySuccessor(prev, next, verifySet()))

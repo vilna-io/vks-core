@@ -45,7 +45,7 @@ func TestSeatsNeverTakeAForbiddenLibraryNameForm(t *testing.T) {
 	}
 }
 
-func TestSeatOfDerivesFormat1AndReadsFormat2(t *testing.T) {
+func TestSeatOfDerivesLayout1AndReadsLayout2(t *testing.T) {
 	t.Parallel()
 
 	s, ok := demoVault().SeatOf(demoOwnerID())

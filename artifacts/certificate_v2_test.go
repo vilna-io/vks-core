@@ -82,10 +82,10 @@ func TestCertificateV2VerifyDraftRunsEighteenChecks(t *testing.T) {
 	require.False(t, checkNamed(t, full, "every participant accepted the certificate").Passed)
 }
 
-func TestCertificateV2DKGOverAFormat1VaultVerifies(t *testing.T) {
+func TestCertificateV2DKGOverALayout1VaultVerifies(t *testing.T) {
 	t.Parallel()
 
-	result := demoCertificateV2OverFormat1(t).Verify(verifySet())
+	result := demoCertificateV2OverLayout1(t).Verify(verifySet())
 	failure, failed := result.FirstFailure()
 	require.False(t, failed, "check %q failed: %s", failure.Name, failure.Detail)
 	require.Len(t, result.Checks, 20)
@@ -109,7 +109,7 @@ func TestCertificateV2VerifiesOverDeeperLineages(t *testing.T) {
 		"new key, layout-1 root": func(t *testing.T) certV2Spec {
 			t.Helper()
 
-			return dkgSpec(lineageOf(format1Lineage(t, 2)))
+			return dkgSpec(lineageOf(layout1Lineage(t, 2)))
 		},
 		"carried key": func(t *testing.T) certV2Spec {
 			t.Helper()
@@ -119,7 +119,7 @@ func TestCertificateV2VerifiesOverDeeperLineages(t *testing.T) {
 		"carried and restored keys": func(t *testing.T) certV2Spec {
 			t.Helper()
 
-			spec := carriedSpec(lineageOf(format1Lineage(t, 1)), previous)
+			spec := carriedSpec(lineageOf(layout1Lineage(t, 1)), previous)
 			spec.editAttestation = func(i int, a *artifacts.KeyAttestation) {
 				if i == 1 {
 					a.Origin = artifacts.KeyOriginRestored
@@ -142,13 +142,13 @@ func TestCertificateV2VerifiesOverDeeperLineages(t *testing.T) {
 	}
 }
 
-func TestCertificateV2DKGOverAFormat1VaultRejects(t *testing.T) {
+func TestCertificateV2DKGOverALayout1VaultRejects(t *testing.T) {
 	t.Parallel()
 
-	format1 := func(t *testing.T) certV2Spec {
+	layout1 := func(t *testing.T) certV2Spec {
 		t.Helper()
 
-		return dkgSpec(lineageOf(format1Lineage(t, 0)))
+		return dkgSpec(lineageOf(layout1Lineage(t, 0)))
 	}
 
 	cases := map[string]struct {
@@ -159,7 +159,7 @@ func TestCertificateV2DKGOverAFormat1VaultRejects(t *testing.T) {
 			spec: func(t *testing.T) certV2Spec {
 				t.Helper()
 
-				spec := format1(t)
+				spec := layout1(t)
 				spec.editAttestation = func(i int, a *artifacts.KeyAttestation) {
 					if i == 0 {
 						a.Seat = demoSeat(1)
@@ -174,7 +174,7 @@ func TestCertificateV2DKGOverAFormat1VaultRejects(t *testing.T) {
 			spec: func(t *testing.T) certV2Spec {
 				t.Helper()
 
-				spec := format1(t)
+				spec := layout1(t)
 				spec.lineage.entries[0].Acceptances = acceptAll(t, demoVault(), demoSignerPrivateKeys(t))
 
 				return spec
@@ -185,7 +185,7 @@ func TestCertificateV2DKGOverAFormat1VaultRejects(t *testing.T) {
 			spec: func(t *testing.T) certV2Spec {
 				t.Helper()
 
-				spec := format1(t)
+				spec := layout1(t)
 				spec.editHeader = func(c *artifacts.AccountCertificate) {
 					setCertificateVault(c, demoVaultV2())
 				}
@@ -198,7 +198,7 @@ func TestCertificateV2DKGOverAFormat1VaultRejects(t *testing.T) {
 			spec: func(t *testing.T) certV2Spec {
 				t.Helper()
 
-				spec := format1(t)
+				spec := layout1(t)
 				spec.keyEpoch = 1
 
 				return spec
@@ -209,7 +209,7 @@ func TestCertificateV2DKGOverAFormat1VaultRejects(t *testing.T) {
 			spec: func(t *testing.T) certV2Spec {
 				t.Helper()
 
-				spec := format1(t)
+				spec := layout1(t)
 				spec.editAttestation = func(i int, a *artifacts.KeyAttestation) {
 					if i == 1 {
 						a.Origin = artifacts.KeyOriginCarried
@@ -330,7 +330,7 @@ func TestCertificateV2CanonicalRoundTripsThroughDecodeAndFile(t *testing.T) {
 
 	for name, cert := range map[string]*artifacts.AccountCertificate{
 		"layout-2 vault":          demoCertificateV2(t),
-		"layout-1 root":           demoCertificateV2OverFormat1(t),
+		"layout-1 root":           demoCertificateV2OverLayout1(t),
 		"deeper lineage, carried": certificateFromSpec(t, carriedSpec(lineageOf(demoLineage(t, 2)), demoVault().Hash())),
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -244,11 +244,11 @@ func demoLineage(t *testing.T, steps int) ([]artifacts.LineageEntry, map[uuid.UU
 	return buildLineage(t, demoVaultV2(), steps, demoSeat(2), demoSeat(3), 0x40)
 }
 
-// format1Lineage is demoLineage over a layout-1 root: entry 0 is demoVault
+// layout1Lineage is demoLineage over a layout-1 root: entry 0 is demoVault
 // with no acceptances, and step k replaces the holder of the limits signer's
 // derived seat (k odd) or the manager's (k even) with newHolder(t, 0x60+k).
 // Every later version is layout 2 and keeps the derived seats.
-func format1Lineage(t *testing.T, steps int) ([]artifacts.LineageEntry, map[uuid.UUID]identity.PrivateKey) {
+func layout1Lineage(t *testing.T, steps int) ([]artifacts.LineageEntry, map[uuid.UUID]identity.PrivateKey) {
 	t.Helper()
 
 	return buildLineage(t, demoVault(), steps,
@@ -536,13 +536,13 @@ func demoCertificateV2(t *testing.T) *artifacts.AccountCertificate {
 	return certificateOverLineage(t, lineageOf(demoLineage(t, 0)))
 }
 
-// demoCertificateV2OverFormat1 is a new account in an existing layout-1
+// demoCertificateV2OverLayout1 is a new account in an existing layout-1
 // vault, certified in layout 2: the lineage is the layout-1 demo vault alone,
 // with no acceptances, and every seat is derived from its holder's signer id.
-func demoCertificateV2OverFormat1(t *testing.T) *artifacts.AccountCertificate {
+func demoCertificateV2OverLayout1(t *testing.T) *artifacts.AccountCertificate {
 	t.Helper()
 
-	return certificateOverLineage(t, lineageOf(format1Lineage(t, 0)))
+	return certificateOverLineage(t, lineageOf(layout1Lineage(t, 0)))
 }
 
 // requireOnlyCheckFails asserts that name is the one check of cert's Verify

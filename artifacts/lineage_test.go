@@ -47,11 +47,11 @@ func TestVerifyLineageAcceptsChainsFromBothRoots(t *testing.T) {
 	root, _ := demoLineage(t, 0)
 	require.NoError(t, artifacts.VerifyLineage(root), "a created version on its own is a lineage")
 
-	f1, _ := format1Lineage(t, 2)
+	f1, _ := layout1Lineage(t, 2)
 	require.NoError(t, artifacts.VerifyLineage(f1))
 	require.Empty(t, f1[0].Acceptances)
 
-	f1Root, _ := format1Lineage(t, 0)
+	f1Root, _ := layout1Lineage(t, 0)
 	require.NoError(t, artifacts.VerifyLineage(f1Root), "a layout-1 manifest on its own is a lineage")
 }
 
@@ -81,7 +81,7 @@ func TestVerifyLineageContinuity(t *testing.T) {
 	invalid := entries[1].Manifest
 	invalid.ExpiresAtUnixMs = invalid.CreatedAtUnixMs
 
-	f1, f1Keys := format1Lineage(t, 1)
+	f1, f1Keys := layout1Lineage(t, 1)
 	f1WithAcceptance := slices.Clone(f1)
 	f1WithAcceptance[0].Acceptances = []artifacts.SignedVaultDecision{
 		signedDecision(t, f1[0].Manifest, demoOwnerID(), f1Keys[demoOwnerID()], artifacts.DecisionAccepted),
@@ -295,7 +295,7 @@ func TestLineageFreshnessOnItsOwn(t *testing.T) {
 	entries, _ := demoLineage(t, 1)
 	require.NoError(t, artifacts.CheckLineageFreshness(entries))
 
-	f1, _ := format1Lineage(t, 2)
+	f1, _ := layout1Lineage(t, 2)
 	require.NoError(t, artifacts.CheckLineageFreshness(f1), "derived seats of a layout-1 root are matched")
 
 	owner := entries[1].Manifest.Participants[0]
@@ -325,7 +325,7 @@ func TestLineageFreshnessOnItsOwn(t *testing.T) {
 func TestVerifyLineageRefusesAFormerHolderReturningToALayout1Vault(t *testing.T) {
 	t.Parallel()
 
-	entries, keys := format1Lineage(t, 2)
+	entries, keys := layout1Lineage(t, 2)
 	former := demoVault().Participants[1]
 	require.Equal(t, demoLimitsID(), former.SignerID)
 
@@ -404,7 +404,7 @@ func TestLineageEntryCanonicalRoundTrips(t *testing.T) {
 	t.Parallel()
 
 	entries, _ := demoLineage(t, 1)
-	f1, _ := format1Lineage(t, 0)
+	f1, _ := layout1Lineage(t, 0)
 
 	for _, entry := range []artifacts.LineageEntry{entries[0], entries[1], f1[0]} {
 		raw := entry.Canonical()
@@ -606,7 +606,7 @@ func TestLineageAcceptancesOnTheirOwn(t *testing.T) {
 	entries, keys := demoLineage(t, 1)
 	require.NoError(t, artifacts.CheckLineageAcceptances(entries))
 
-	f1, f1Keys := format1Lineage(t, 1)
+	f1, f1Keys := layout1Lineage(t, 1)
 	require.NoError(t, artifacts.CheckLineageAcceptances(f1))
 
 	f1WithAcceptance := slices.Clone(f1)

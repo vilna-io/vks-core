@@ -130,6 +130,28 @@ func TestCheck08V2FailsOnADuplicateKeyAttestation(t *testing.T) {
 	requireCheckFails(t, cert, "every participant attested the DKG result")
 }
 
+// TestCheck08V2FailsOnAKeyAttestationByANonParticipant: every participant
+// attested once, and one more attestation comes from a signer outside the
+// vault version. Check 8 refuses the extra signer itself, not only check 9.
+func TestCheck08V2FailsOnAKeyAttestationByANonParticipant(t *testing.T) {
+	t.Parallel()
+
+	lineage := lineageOf(demoLineage(t, 0))
+	cert := certificateOverLineage(t, lineage)
+
+	stranger, strangerKey := newHolder(t, 0x7d)
+	extra := *cert.KeyAttestations[0]
+	extra.SignerID = stranger.SignerID
+	signKeyAttestationWith(t, &extra, strangerKey)
+
+	cert.KeyAttestations = append(cert.KeyAttestations, &extra)
+	reacceptCertificate(t, cert, lineage.keys)
+
+	check := checkNamed(t, cert.Verify(verifySet()), "every participant attested the DKG result")
+	require.False(t, check.Passed)
+	require.Contains(t, check.Detail, "outside the vault's participants")
+}
+
 // TestCheck09V2FailsOnAKeySubstitution: the limits holder's attestation,
 // activation attestations and acceptance are all signed by a key that is
 // not the one its vault version records. Every signature verifies under the
@@ -438,10 +460,10 @@ func TestCheck16FailsWhenTheRootIsAReplacement(t *testing.T) {
 	requireCheckFails(t, cert, "lineage is continuous from depth zero to this vault")
 }
 
-func TestCheck16FailsOnAFormat1RootWithAcceptances(t *testing.T) {
+func TestCheck16FailsOnALayout1RootWithAcceptances(t *testing.T) {
 	t.Parallel()
 
-	lineage := lineageOf(format1Lineage(t, 1))
+	lineage := lineageOf(layout1Lineage(t, 1))
 	lineage.entries[0].Acceptances = acceptAll(t, demoVault(), demoSignerPrivateKeys(t))
 
 	requireCheckFails(t, certificateOverLineage(t, lineage), "lineage is continuous from depth zero to this vault")
