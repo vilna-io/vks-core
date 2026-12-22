@@ -72,6 +72,12 @@ type RecoveryKeySet struct {
 // long as its signer is a participant of this version and signed it with
 // the identity key whose fingerprint this version records for that signer.
 //
+// It works on whatever vault version and keys it is given. The caller
+// passes only its own current accepted version of the vault and recovery
+// keys from announcements it verified, never a version or keys received
+// with a backup request: otherwise whoever sends the request chooses who
+// can decrypt the backups made to the set.
+//
 // NewRecoveryKeySet does not judge freshness. Each key only has to be well
 // formed and signed; a replayed announcement whose issue is older than the
 // newest one the caller has seen from that signer passes here. Refusing it

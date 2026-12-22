@@ -41,6 +41,13 @@ const ownPublicShareBytes = 33
 // It refuses, with ErrInvalid, a nil vault or account id, a seat that is
 // not a valid seat name and a vault or key set hash that is not a
 // well-formed hash.
+//
+// It works on whatever vault hash and key set hash it is given. A holder
+// encrypts its share only under the label of its own current accepted
+// version of the vault and only to a key set it built itself with
+// NewRecoveryKeySet from announcements it verified, never a version or key
+// set received with the request: otherwise whoever sends the request
+// chooses who can decrypt the backup.
 func BackupLabel(vaultID, accountID uuid.UUID, seat, vaultHash, keySetHash string) (string, error) {
 	err := validateBackupContext(vaultID, accountID, seat, vaultHash, keySetHash)
 	if err != nil {
@@ -124,6 +131,13 @@ type ShareBackup struct {
 // NewShareBackup builds and signs a ShareBackup from the values b carries.
 // Version and IdentitySignature are always the constructor's own. It
 // refuses with ErrInvalid, before signing, every value Verify refuses.
+//
+// It signs whatever vault hash and key set hash b names. The caller names
+// only its own current accepted version of the vault and a key set it built
+// itself with NewRecoveryKeySet from announcements it verified, never a
+// version or key set received with the request, and made the ciphertext to
+// that set under BackupLabel of those values: otherwise whoever sends the
+// request chooses who can decrypt the backup.
 func NewShareBackup(priv identity.PrivateKey, b ShareBackup) (*ShareBackup, error) {
 	err := b.validateFields()
 	if err != nil {

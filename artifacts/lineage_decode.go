@@ -16,8 +16,8 @@ import (
 // manifest's layout is checked as DecodeVaultManifest checks it.
 //
 // It returns owned copies and validates nothing further: a decoded entry is
-// parsed input, and VerifyLineage or VerifyAcceptances is the caller's next
-// call.
+// parsed input, and VerifyLineage over the whole lineage is the caller's
+// next call before trusting it.
 func DecodeLineageEntry(canonicalBytes []byte) (*LineageEntry, error) {
 	dec, err := canonical.NewDecoder(canonicalBytes)
 	if err != nil {

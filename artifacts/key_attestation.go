@@ -47,6 +47,12 @@ const (
 // exists only for accounts whose suite is on secp256k1; Verify refuses any
 // other curve with ErrUnsupported. A suite on another curve needs a layout
 // that defines its own share encoding.
+//
+// The own public share is the attesting holder's signed claim; nothing here
+// checks it against the share the holder holds. Before accepting a
+// certificate, a participant compares each seat's attested own public share
+// with the copies of that seat it stores, and its own seat's with the share
+// it holds.
 type KeyAttestation struct {
 	Version             uint64
 	AccountID           uuid.UUID

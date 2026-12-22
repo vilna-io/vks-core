@@ -40,6 +40,14 @@ func restoreAttestationRefusals() []RestoreAttestationRefusal {
 // ShareRestoreAttestation is a new seat holder's signed statement about one
 // restore of its seat's share: either that the share is restored, with the
 // restored share's public part, or why it is not.
+//
+// Before attesting a restored share, the new holder checks the backup copy
+// it restores against the vault version the copy was made for, taken from
+// its own verified lineage, and against the base certificate (a check with
+// its own, later version cannot pass, since the seat's holder changed), and
+// after decrypting compares the restored share's public part with the one
+// the base certificate records for the seat (layout 2) or with the copy's
+// own public share (layout 1).
 type ShareRestoreAttestation struct {
 	Version             uint64
 	VaultID             uuid.UUID

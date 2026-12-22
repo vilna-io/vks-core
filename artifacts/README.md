@@ -70,7 +70,9 @@ final. A layout-2 entry carries exactly one accepted decision per participant,
 ascending by signer ID, each with the identity key that signed it;
 `VerifyVaultDecision` checks that key against the fingerprint the version
 records before the signature counts. A layout-1 entry can only be the first
-and carries no decisions. `DecodeLineageEntry` refuses a missing acceptance,
+and carries no decisions. `VerifyAcceptances` and `VerifyVaultDecision` do not
+validate the manifest or its place in a lineage; use `VerifyLineage` to trust a
+version. `DecodeLineageEntry` refuses a missing acceptance,
 an unsorted list and a signer deciding twice.
 
 `VerifyLineage` runs four parts in order and returns the first failure as a
@@ -137,7 +139,10 @@ generation and no base certificate is named), `carried` (the holder keeps the
 share it held under the base certificate) or `restored` (the holder obtained
 its seat's share anew for the base certificate's key).
 `AgreeOnKeyAttestations` compares the fields that describe one key and leaves
-out those that differ between holders.
+out those that differ between holders. An attested own public share is that
+holder's signed claim: before accepting a layout-2 certificate, a participant
+compares each seat's attested own public share with the copies of that seat it
+stores, and its own seat's with the share it holds.
 
 For layout 1, VerifyDraft runs checks 1–13 and Verify runs all 15. For layout
 2, VerifyDraft runs checks 1–13 and 16–20, and Verify runs all 20 in number
@@ -228,7 +233,19 @@ from, in this order, the vault ID, account ID, seat, vault hash and key set
 hash, rendered as `sha256:<64 hex>`. `ShareBackup.Hash` uses its own domain, so
 a backup's hash is never the digest its signature covers. A
 `BackupAttestation` is a holder's signed list of the copies of one round it
-received and verified, one per seat, ascending by seat.
+received and verified, one per seat, ascending by seat. Its signature asserts
+that the holder checked each copy with `CheckBackupForRound` against a round it
+checked itself, verified each ciphertext with the encryption scheme against the
+key set and the copy's label, compared each copy's own public share as
+described below, and still holds the recovery key issue the set names for its
+own seat. Core cannot check these.
+
+`NewRecoveryKeySet`, `NewShareBackup`, `BackupLabel`, `ConfirmBackupRound` and
+`CheckBackupForRound` work on whatever vault version and key set they are
+given. The caller passes only its own current accepted version of the vault
+and a key set it built itself from announcements it verified, never a version
+or key set received with the request; otherwise whoever sends the request
+chooses who can decrypt the backup.
 
 `ConfirmBackupRound` holds when every participant of the version, and no one
 else, signed an attestation under the identity key its fingerprint names, for
@@ -245,10 +262,15 @@ received copy: its signer holds its seat in the round's version, signed it
 under the identity key that version records, and names the round's vault,
 version hash, round and key set; and the account certificate names the copy's
 account and vault and gives the seat to the same signer. A layout-2 certificate
-must record an own public share for the seat equal to the copy's; a layout-1
-certificate records none; another layout is `ErrUnsupported`. The result holds only for a certificate the caller
-verified and chose: which certificate is current, its verification and its
-place on the account's chain stay with the caller.
+must record an own public share for the seat equal to the copy's; another
+layout is `ErrUnsupported`. A layout-1 certificate records none, so the
+comparison stays with the caller: the copy's own public share must equal the
+one in every copy of that seat the caller already stores, and the caller
+verifies the ciphertext against it with the encryption scheme. Until so
+checked, a holder's own public share is that holder's signed claim. The result
+holds only for a certificate the caller verified and chose: which certificate
+is current, its verification and its place on the account's chain stay with
+the caller.
 
 A `ShareRestorePart` is an issuer's signed answer to a request to help restore
 a seat: its decryption part of the seat's backup, sealed so that only the
@@ -283,9 +305,9 @@ envelope is sealed with `envelope.SealRestorePart`; its header carries the
 part's account, account manifest hash, key epoch and attempt, the account's
 suite, the issuer as sender, the derived recipient, round and sequence 0, the
 part's creation time and the request's deadline. `Verify` refuses a header
-whose account, manifest, epoch, attempt, parties, counters or creation time
-differ from the part's, whose suite is unknown or whose deadline is not after
-its creation; it does not open the envelope. A header of another layout or
+with a nil message ID, whose account, manifest, epoch, attempt, parties,
+counters or creation time differ from the part's, whose suite is unknown or
+whose deadline is not after its creation; it does not open the envelope. A header of another layout or
 signer protocol is `ErrUnsupported`, in `Verify` and in the decoder. `Open` opens the envelope with
 `envelope.OpenRestorePart`, so a round message never opens as a restore part.
 
@@ -294,16 +316,25 @@ is restored, with the restored own public share, or why not:
 `parts_inconsistent` (the parts fail `CheckParts` or do not decrypt the
 backup), `backup_invalid` (the backup does not verify or is not the one the
 restore names) or `certificate_invalid` (the base certificate does not verify,
-or the restored share is not the one it records for the seat).
+or the restored share is not the one it records for the seat). Before
+attesting a restored share, the new holder checks the copy against the version
+it was made for, taken from its own verified lineage, and against the base
+certificate, and after decrypting compares the restored share's public part
+with the one the base certificate records (layout 2) or the copy's own public
+share (layout 1).
 
 `RestoreContext.CheckParts(version, parts, issuerKeys)` checks a bundle of parts
-against the new holder's current final version. Every part comes from a
-different issuer holding another seat of that version, verifies under the
-identity key that version records for the issuer, is not a refusal, and names
-the same vault, account, account manifest, key epoch, seat, attempt, backup and
-recipient as the context. It returns the parts keyed by the issuer's seat, the
-leaf each part belongs to. It neither opens the parts nor decides whether they
-are enough to decrypt the backup.
+against the new holder's current final version: the version is valid, of the
+context's vault, has the context's vault hash and gives the context's seat to
+the recipient. Every part comes from a different issuer holding another seat of
+that version, verifies under the identity key that version records for the
+issuer, is not a refusal, and names the same vault, account, account manifest,
+key epoch, seat, attempt, backup and recipient as the context. It returns the
+parts keyed by the issuer's seat, the leaf each part belongs to. It neither
+opens the parts nor decides whether they are enough to decrypt the backup. The
+caller chooses the context from the request it verified, confirms that the
+named account manifest belongs to the version the context's vault hash names,
+and handles expiry and message IDs.
 
 Recovery public keys, backup ciphertexts, share public parts and decryption
 parts are opaque bounded bytes here: Core checks their length, not their form.
@@ -333,7 +364,8 @@ signature.
 Each signed format has a list of supported layouts. A decoder or `Verify`
 refuses any other layout. Hello bodies are layout 2; vault manifests and
 account certificates have layouts 1 and 2; every other artifact and the
-certificate container are layout 1. A format gains a second layout as a
+certificate container are layout 1. A lineage entry has no layout number of its
+own: it exists only inside a layout-2 certificate and changes only with it. A format gains a second layout as a
 separate file with its own vectors, and that file is removed when the layout
 stops being supported. Only signer protocol 2 is supported. Strict positional
 decoders reject truncation, nonminimal prefixes, repeated framing errors and

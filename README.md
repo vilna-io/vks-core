@@ -57,7 +57,8 @@ its dependency versions; `go.work` is only for local development.
 - [keyprofile](keyprofile/README.md): suite-specific key and signature validation.
 - [support](support/README.md): release versions, capabilities, the signed
   support policy and the signed refusal.
-- [envelope](envelope/README.md): authenticated, encrypted MPC messages.
+- [envelope](envelope/README.md): authenticated, encrypted MPC messages and
+  restore parts.
 - [secp256k1](secp256k1/README.md): strict DER, low-S validation and parity recovery.
 - [chain](chain/README.md): explicit family composition and signing plans.
 - [EVM](chain/evm/README.md), [Tron](chain/tron/README.md) and

@@ -27,6 +27,21 @@ type BackupRef struct {
 // Backups, made for one account in one vault version and encrypted to one
 // recovery key set. Every holder of the version attests the same round;
 // ConfirmBackupRound decides whether they all agree.
+//
+// The signature asserts that, before signing, the holder:
+//
+//   - checked every listed copy with CheckBackupForRound against the round
+//     the holder itself checked: its own current accepted version of the
+//     vault and a key set it built itself;
+//   - verified each copy's ciphertext with the encryption scheme against
+//     that key set and the copy's Label;
+//   - compared each copy's own public share as CheckBackupForRound
+//     requires of its caller: with the share recorded in a layout-2
+//     certificate, or with the copies of that seat it already stores;
+//   - still holds the recovery key issue the key set names for its own
+//     seat.
+//
+// This package cannot check any of these; it only carries the claim.
 type BackupAttestation struct {
 	Version   uint64
 	VaultID   uuid.UUID

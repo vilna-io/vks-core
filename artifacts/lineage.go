@@ -27,6 +27,9 @@ type SignedVaultDecision struct {
 // ascending by signer id with no element nil. A layout-1 entry can only be
 // the root of a lineage and carries no acceptances: its acceptances predate
 // lineages and are not part of one.
+//
+// The entry's encoding has no layout number of its own: an entry exists only
+// inside a layout-2 account certificate and changes only with that layout.
 type LineageEntry struct {
 	Manifest    VaultManifest
 	Acceptances []SignedVaultDecision
@@ -89,6 +92,10 @@ func compareDecisions(a, b SignedVaultDecision) int {
 // signer id, each an acceptance that passes VerifyVaultDecision. A layout-1
 // entry needs none. Errors wrap ErrInvalid, or ErrSignatureInvalid for a
 // signature that does not verify; another layout is ErrUnsupported.
+//
+// It does not validate the manifest or the lineage the entry belongs to: it
+// says who accepted the version, not that the version is one to trust. Use
+// VerifyLineage to trust a version.
 func (e LineageEntry) VerifyAcceptances() error {
 	switch e.Manifest.Version {
 	case VaultManifestVersion1:

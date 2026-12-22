@@ -47,6 +47,12 @@ type backupRound struct {
 // It returns that common list of copies, as a copy the caller owns. The
 // order of attestations does not matter.
 //
+// It works on whatever vault version and key set it is given. The caller
+// passes only its own current accepted version of the vault and a key set
+// it built itself with NewRecoveryKeySet from announcements it verified,
+// never a version or key set received with the request: otherwise whoever
+// sends the request chooses who can decrypt the backup.
+//
 // A confirmed round is not a complete one. The list may leave seats out: a
 // seat waiting to be restored publishes no copy, so only the seats the list
 // names have a confirmed copy, and which seats must be covered before the
@@ -204,8 +210,21 @@ func checkHolderIdentityKey(participant Participant, pub identity.PublicKey) err
 //   - when cert records an own public share for b.Seat, b.OwnPublicShare
 //     equals it byte for byte. A layout-2 certificate records one in the
 //     key attestation of each seat and must have one for b.Seat. A
-//     layout-1 certificate records none, so there is nothing to compare
-//     and the caller has nothing to compare against either.
+//     layout-1 certificate records none, so this function has nothing to
+//     compare the copy's own public share with.
+//
+// With a layout-1 certificate the comparison stays with the caller: the
+// copy's own public share must equal the own public share in every copy of
+// that seat the caller already stores, and the caller verifies the
+// ciphertext against that own public share with the encryption scheme.
+// Until so checked, a holder's own public share is that holder's signed
+// claim.
+//
+// It works on whatever vault version and key set it is given. The caller
+// passes only its own current accepted version of the vault and a key set
+// it built itself with NewRecoveryKeySet from announcements it verified,
+// never a version or key set received with the request: otherwise whoever
+// sends the request chooses who can decrypt the backup.
 //
 // The certificate's vault version need not be the round's version: a round
 // may be made for a later version of the vault than the one the account
