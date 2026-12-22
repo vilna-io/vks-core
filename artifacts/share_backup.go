@@ -181,9 +181,9 @@ func (b *ShareBackup) Label() (string, error) {
 }
 
 // Verify checks, in this order: the layout (ErrUnsupported); a non-nil
-// vault id, account id, signer id and round id; that the seat is a valid
-// seat name; that the vault hash and the key set hash are well-formed
-// hashes; that the own public share is a compressed point on secp256k1; the
+// signer id and round id; a non-nil vault id and account id, a valid seat
+// name and well-formed vault and key set hashes, in that order (the values
+// BackupLabel takes); that the own public share is a compressed point on secp256k1; the
 // lengths of the public share and the ciphertext; and that
 // b.IdentitySignature stands over b.Canonical() under pub
 // (ErrSignatureInvalid). Shape and content failures, and a nil b, wrap

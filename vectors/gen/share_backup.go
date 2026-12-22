@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -18,12 +19,17 @@ const (
 	keyHashDomain        = "hash_domain"
 	keyLabelDomain       = "label_domain"
 	keyLabel             = "label"
+	keyLabelInputHex     = "label_input_hex"
 	keyKeySetHash        = "key_set_hash"
 	keyRoundID           = "round_id"
 	keyPublicShareHex    = "public_share_hex"
 	keyBackups           = "backups"
 	keyBackupHash        = "backup_hash"
 )
+
+// errLabelInputDiverges reports that the label input written to the vector
+// does not hash to the label BackupLabel computes.
+var errLabelInputDiverges = errors.New("share backup label input does not hash to the label")
 
 // demoRoundIDString is the id of the demo backup round, matching the
 // artifacts tests' fixture.
@@ -46,7 +52,9 @@ const (
 const noteShareBackup = "The demo owner's backup of its share of the demo account on seat 1, made in the " +
 	"demo round for the vault version of vault_manifest_v2.json and the recovery key set of " +
 	"recovery_key.json. The public share and the ciphertext are opaque test bytes. The artifacts test " +
-	"rebuilds the backup from these fields and verifies its exact bytes, signature, hash and label."
+	"rebuilds the backup from these fields and verifies its exact bytes, signature, hash and label. " +
+	"label_input_hex is the canonical encoding of vault_id, account_id, seat, vault_hash and key_set_hash, " +
+	"in that order, which label hashes under label_domain."
 
 const noteBackupAttestation = "The demo owner's attestation of the demo round: the owner's copy on seat 1 " +
 	"(the backup of share_backup.json) and the limits signer's copy on seat 2, ascending by seat. The " +
@@ -127,6 +135,20 @@ func buildShareBackupVector() ([]byte, error) {
 
 	ownerPub, _ := seededIdentity(demoOwnerSeed)
 
+	// The bytes the label hashes: the backup's five context values in
+	// BackupLabel's order, so another implementation can check its encoding
+	// before its hash.
+	labelInput := canonical.New().
+		Bytes(backup.VaultID[:]).
+		Bytes(backup.AccountID[:]).
+		String(backup.Seat).
+		String(backup.VaultHash).
+		String(backup.KeySetHash).
+		Finish()
+	if canonical.HashString(canonical.DomainShareBackupLabel, labelInput) != label {
+		return nil, errLabelInputDiverges
+	}
+
 	file := map[string]any{
 		keyNote: noteShareBackup,
 		keyShareBackup: map[string]any{
@@ -142,6 +164,7 @@ func buildShareBackupVector() ([]byte, error) {
 			keyKeySetHash:           backup.KeySetHash,
 			keyLabel:                label,
 			keyLabelDomain:          string(canonical.DomainShareBackupLabel),
+			keyLabelInputHex:        hex.EncodeToString(labelInput),
 			keyOwnPublicShareHex:    hex.EncodeToString(backup.OwnPublicShare),
 			keyPublicShareHex:       hex.EncodeToString(backup.PublicShare),
 			keyRoundID:              backup.RoundID.String(),

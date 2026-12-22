@@ -2,6 +2,8 @@ package artifacts_test
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -287,7 +289,9 @@ func roundOver(t *testing.T, version artifacts.VaultManifest) []artifacts.Attrib
 }
 
 // newcomerBackup is a backup of seat 1 by newcomer in version, the
-// replacement of demoVaultV2 that gave newcomer that seat.
+// replacement of demoVaultV2 that gave newcomer that seat. Its own public
+// share is the one the demo certificates record for seat 1: the newcomer
+// holds the same share the seat always had.
 func newcomerBackup(
 	t *testing.T, newcomer artifacts.Participant, priv identity.PrivateKey, version artifacts.VaultManifest,
 ) *artifacts.ShareBackup {
@@ -296,12 +300,24 @@ func newcomerBackup(
 	fields := demoShareBackupFields(t, demoOwnerID(), demoSeat(1))
 	fields.SignerID = newcomer.SignerID
 	fields.VaultHash = version.Hash()
-	fields.OwnPublicShare = ownShare(t, 7)
+	fields.OwnPublicShare = ownShare(t, demoShareScalar(t, demoOwnerID()))
 
 	b, err := artifacts.NewShareBackup(priv, fields)
 	require.NoError(t, err)
 
 	return b
+}
+
+// backupCheck is one call of CheckBackupForRound and the error it must
+// return; a nil want means the copy is accepted.
+type backupCheck struct {
+	b          *artifacts.ShareBackup
+	pub        identity.PublicKey
+	version    artifacts.VaultManifest
+	cert       *artifacts.AccountCertificate
+	round      uuid.UUID
+	keySetHash string
+	want       error
 }
 
 func TestCheckBackupForRound(t *testing.T) {
@@ -313,8 +329,6 @@ func TestCheckBackupForRound(t *testing.T) {
 	require.Equal(t, demoVaultV2().Hash(), cert.VaultHash)
 
 	honest := demoShareBackup(t, demoOwnerID(), demoSeat(1))
-	require.NoError(t, artifacts.CheckBackupForRound(
-		honest, ownerPub, demoVaultV2(), cert, demoRoundID(), demoKeySetHash(t)))
 
 	newcomer, newcomerPriv := newHolder(t, 0x50)
 	replaced := replaceWith(t, demoVaultV2(), demoSeat(1), newcomer)
@@ -324,9 +338,6 @@ func TestCheckBackupForRound(t *testing.T) {
 
 	certOnReplaced := *cert
 	certOnReplaced.VaultManifest = replaced
-	require.NoError(t, artifacts.CheckBackupForRound(
-		byNewcomer, publicOf(t, newcomerPriv), replaced, &certOnReplaced, demoRoundID(), demoKeySetHash(t)),
-		"the newcomer's copy passes once the certificate names it on the seat")
 
 	// edited returns the owner's honest backup edited by edit and signed
 	// again with the owner's key.
@@ -351,63 +362,59 @@ func TestCheckBackupForRound(t *testing.T) {
 	corrupted := *demoShareBackup(t, demoOwnerID(), demoSeat(1))
 	corrupted.IdentitySignature[0] ^= 0xff
 
-	type check struct {
-		b          *artifacts.ShareBackup
-		pub        identity.PublicKey
-		version    artifacts.VaultManifest
-		cert       *artifacts.AccountCertificate
-		round      uuid.UUID
-		keySetHash string
-		want       error
-	}
-
-	base := func(b *artifacts.ShareBackup) check {
-		return check{
+	base := func(b *artifacts.ShareBackup) backupCheck {
+		return backupCheck{
 			b: b, pub: ownerPub, version: demoVaultV2(), cert: cert, round: demoRoundID(),
 			keySetHash: demoKeySetHash(t), want: artifacts.ErrInvalid,
 		}
 	}
 
-	with := func(c check, edit func(*check)) check {
+	with := func(c backupCheck, edit func(*backupCheck)) backupCheck {
 		edit(&c)
 
 		return c
 	}
 
-	cases := map[string]check{
+	cases := map[string]backupCheck{
+		"the seat's holder in the version and the certificate": with(base(honest),
+			func(c *backupCheck) { c.want = nil }),
+		"the newcomer's copy once the certificate names it on the seat": with(base(byNewcomer),
+			func(c *backupCheck) {
+				c.pub, c.version, c.cert, c.want = publicOf(t, newcomerPriv), replaced, &certOnReplaced, nil
+			}),
 		"a signer not holding that seat in the version": with(base(demoShareBackup(t, demoLimitsID(), demoSeat(1))),
-			func(c *check) { c.pub = limitsPub }),
+			func(c *backupCheck) { c.pub = limitsPub }),
 		"a signer holding the seat in the version but not in the certificate": with(base(byNewcomer),
-			func(c *check) { c.pub, c.version = publicOf(t, newcomerPriv), replaced }),
-		"another round": with(base(honest), func(c *check) { c.round = testUUID(t, 0x73) }),
+			func(c *backupCheck) { c.pub, c.version = publicOf(t, newcomerPriv), replaced }),
+		"another round": with(base(honest), func(c *backupCheck) { c.round = testUUID(t, 0x73) }),
 		"another round in the copy": base(edited(func(b *artifacts.ShareBackup) {
 			b.RoundID = testUUID(t, 0x73)
 		})),
-		"another key-set hash": with(base(honest), func(c *check) { c.keySetHash = demoVault().Hash() }),
+		"another key-set hash": with(base(honest), func(c *backupCheck) { c.keySetHash = demoVault().Hash() }),
 		"another version hash": base(edited(func(b *artifacts.ShareBackup) {
 			b.VaultHash = otherVersion.Hash()
 		})),
-		"another version": with(base(honest), func(c *check) { c.version = otherVersion }),
+		"another version": with(base(honest), func(c *backupCheck) { c.version = otherVersion }),
 		"another vault": base(edited(func(b *artifacts.ShareBackup) {
 			b.VaultID = testUUID(t, 0x71)
 		})),
-		"a certificate of another account": with(base(honest), func(c *check) { c.cert = &otherAccount }),
-		"a nil certificate":                with(base(honest), func(c *check) { c.cert = nil }),
+		"a certificate of another account": with(base(honest), func(c *backupCheck) { c.cert = &otherAccount }),
+		"a nil certificate":                with(base(honest), func(c *backupCheck) { c.cert = nil }),
 		"a nil copy":                       base(nil),
-		"an invalid version":               with(base(honest), func(c *check) { c.version = invalidVersion }),
+		"an invalid version":               with(base(honest), func(c *backupCheck) { c.version = invalidVersion }),
 		"a copy that is not well formed": base(edited(func(b *artifacts.ShareBackup) {
 			b.Ciphertext = nil
 		})),
-		"pub not the holder's fingerprint": with(base(honest), func(c *check) {
+		"pub not the holder's fingerprint": with(base(honest), func(c *backupCheck) {
 			c.pub, c.want = limitsPub, artifacts.ErrSignatureInvalid
 		}),
-		"no identity key": with(base(honest), func(c *check) { c.pub = nil }),
-		"a malformed identity key with the recorded fingerprint": func() check {
+		"no identity key": with(base(honest), func(c *backupCheck) { c.pub = nil }),
+		"a malformed identity key with the recorded fingerprint": func() backupCheck {
 			malformed := ownerPub[:31]
 			version := malformedOwnerKeyVault(t, malformed)
 
 			return with(base(edited(func(b *artifacts.ShareBackup) { b.VaultHash = version.Hash() })),
-				func(c *check) { c.pub, c.version = malformed, version })
+				func(c *backupCheck) { c.pub, c.version = malformed, version })
 		}(),
 		"signed by a key the version does not record": with(base(func() *artifacts.ShareBackup {
 			b := demoShareBackupFields(t, demoOwnerID(), demoSeat(1))
@@ -415,19 +422,151 @@ func TestCheckBackupForRound(t *testing.T) {
 			resignShareBackup(t, &b, strangerPriv)
 
 			return &b
-		}()), func(c *check) { c.pub, c.want = publicOf(t, strangerPriv), artifacts.ErrSignatureInvalid }),
+		}()), func(c *backupCheck) { c.pub, c.want = publicOf(t, strangerPriv), artifacts.ErrSignatureInvalid }),
 		"an invalid version the copy names": with(base(edited(func(b *artifacts.ShareBackup) {
 			b.VaultHash = invalidWindowVault().Hash()
-		})), func(c *check) { c.version = invalidWindowVault() }),
-		"a corrupted signature": with(base(&corrupted), func(c *check) { c.want = artifacts.ErrSignatureInvalid }),
+		})), func(c *backupCheck) { c.version = invalidWindowVault() }),
+		"a corrupted signature": with(
+			base(&corrupted),
+			func(c *backupCheck) { c.want = artifacts.ErrSignatureInvalid },
+		),
 	}
 
-	for name, tc := range cases {
-		err := artifacts.CheckBackupForRound(tc.b, tc.pub, tc.version, tc.cert, tc.round, tc.keySetHash)
-		require.ErrorIs(t, err, tc.want, name)
+	maps.Copy(cases, certificateCases(t))
 
-		if !errors.Is(tc.want, artifacts.ErrSignatureInvalid) {
-			require.NotErrorIs(t, err, artifacts.ErrSignatureInvalid, name)
+	// One subtest per case, so a broken rule shows exactly which cases
+	// depend on it.
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			err := artifacts.CheckBackupForRound(tc.b, tc.pub, tc.version, tc.cert, tc.round, tc.keySetHash)
+			if tc.want == nil {
+				require.NoError(t, err)
+
+				return
+			}
+
+			require.ErrorIs(t, err, tc.want)
+
+			if !errors.Is(tc.want, artifacts.ErrSignatureInvalid) {
+				require.NotErrorIs(t, err, artifacts.ErrSignatureInvalid)
+			}
+		})
+	}
+}
+
+// ownerCopy is the owner's backup of its seat in version, with own public
+// share scalar·G, signed with the owner's key.
+func ownerCopy(t *testing.T, version artifacts.VaultManifest, scalar int64) *artifacts.ShareBackup {
+	t.Helper()
+
+	seat, ok := version.SeatOf(demoOwnerID())
+	require.True(t, ok)
+
+	fields := demoShareBackupFields(t, demoOwnerID(), seat)
+	fields.VaultID = version.VaultID
+	fields.VaultHash = version.Hash()
+	fields.OwnPublicShare = ownShare(t, scalar)
+
+	b, err := artifacts.NewShareBackup(demoSignerPrivateKeys(t)[demoOwnerID()], fields)
+	require.NoError(t, err)
+
+	return b
+}
+
+// withKeyAttestations is a shallow copy of cert whose key attestations are
+// edit's result on a copy of cert's list.
+func withKeyAttestations(
+	cert *artifacts.AccountCertificate, edit func([]*artifacts.KeyAttestation) []*artifacts.KeyAttestation,
+) *artifacts.AccountCertificate {
+	out := *cert
+	out.KeyAttestations = edit(slices.Clone(cert.KeyAttestations))
+
+	return &out
+}
+
+// certificateCases are the CheckBackupForRound cases about what the
+// certificate binds: its vault, and the own public share it records for the
+// copy's seat.
+func certificateCases(t *testing.T) map[string]backupCheck {
+	t.Helper()
+
+	ownerScalar := demoShareScalar(t, demoOwnerID())
+	limitsScalar := demoShareScalar(t, demoLimitsID())
+	cert := demoCertificateV2(t)
+
+	call := func(b *artifacts.ShareBackup, version artifacts.VaultManifest, c *artifacts.AccountCertificate,
+		want error,
+	) backupCheck {
+		return backupCheck{
+			b: b, pub: publicOf(t, demoSignerPrivateKeys(t)[b.SignerID]), version: version, cert: c,
+			round: demoRoundID(), keySetHash: demoKeySetHash(t), want: want,
 		}
 	}
+
+	// A layout-1 seat is derived from the signer id, so the owner holds the
+	// same seat in every layout-1 vault it belongs to. The certificate is
+	// the owner's account in another such vault; everything but the vault
+	// matches, including the recorded own public share.
+	otherVault := func() *artifacts.AccountCertificate {
+		c := *demoCertificateV2OverFormat1(t)
+		c.VaultManifest.VaultID = testUUID(t, 0x74)
+		c.VaultHash = c.VaultManifest.Hash()
+
+		return &c
+	}()
+
+	limitsFields := demoShareBackupFields(t, demoLimitsID(), demoSeat(2))
+	limitsCopy, err := artifacts.NewShareBackup(demoSignerPrivateKeys(t)[demoLimitsID()], limitsFields)
+	require.NoError(t, err)
+
+	cases := map[string]backupCheck{
+		"a certificate of another vault": call(ownerCopy(t, demoVault(), ownerScalar), demoVault(), otherVault,
+			artifacts.ErrInvalid),
+		"the same seat in the certificate's own vault": call(ownerCopy(t, demoVault(), ownerScalar), demoVault(),
+			demoCertificateV2OverFormat1(t), nil),
+		"an own public share the certificate does not record": call(
+			ownerCopy(t, demoVaultV2(), 9), demoVaultV2(), cert, artifacts.ErrInvalid),
+		"another holder's own public share": call(
+			ownerCopy(t, demoVaultV2(), limitsScalar), demoVaultV2(), cert, artifacts.ErrInvalid),
+		"own shares compared by seat, not by position": call(limitsCopy, demoVaultV2(),
+			withKeyAttestations(cert, func(list []*artifacts.KeyAttestation) []*artifacts.KeyAttestation {
+				// Rotated, so no seat's record keeps its holder's position.
+				return append(list[1:], list[0])
+			}), nil),
+		"a layout-1 certificate records no own share": call(ownerCopy(t, demoVault(), 9), demoVault(),
+			demoCertificate(t), nil),
+		"a layout-2 certificate without a record for the seat": call(
+			ownerCopy(t, demoVaultV2(), ownerScalar), demoVaultV2(),
+			withKeyAttestations(cert, func(list []*artifacts.KeyAttestation) []*artifacts.KeyAttestation {
+				return slices.DeleteFunc(list, func(a *artifacts.KeyAttestation) bool {
+					return a.Seat == demoSeat(1)
+				})
+			}), artifacts.ErrInvalid),
+		"a nil key attestation beside the seat's record": call(
+			ownerCopy(t, demoVaultV2(), ownerScalar), demoVaultV2(),
+			withKeyAttestations(cert, func(list []*artifacts.KeyAttestation) []*artifacts.KeyAttestation {
+				return append(list, nil)
+			}), nil),
+	}
+
+	return cases
+}
+
+func TestConfirmBackupRoundConfirmsARoundThatOmitsASeat(t *testing.T) {
+	t.Parallel()
+
+	got, err := artifacts.ConfirmBackupRound(demoVaultV2(), demoAccountID(), demoRoundID(), demoKeySetHash(t),
+		demoRoundAttestations(t))
+	require.NoError(t, err)
+
+	seats := make([]string, 0, len(got))
+	for _, ref := range got {
+		seats = append(seats, ref.Seat)
+	}
+
+	require.Len(t, demoVaultV2().Participants, 3)
+	require.Equal(t, []string{demoSeat(1), demoSeat(2)}, seats,
+		"the round confirms with the copies of two of the three seats, and names exactly those")
 }

@@ -397,6 +397,7 @@ type shareBackupVectorRecord struct {
 	SignatureHex      string `json:"identity_signature_hex"`
 	Hash              string `json:"hash"`
 	Label             string `json:"label"`
+	LabelInputHex     string `json:"label_input_hex"`
 }
 
 func TestShareBackupVectorFileReproducesTheEncoding(t *testing.T) {
@@ -444,6 +445,19 @@ func TestShareBackupVectorFileReproducesTheEncoding(t *testing.T) {
 	label, err := got.Label()
 	require.NoError(t, err)
 	require.Equal(t, rec.Label, label)
+
+	// The label's input, spelled out from the record's own five fields, so
+	// another implementation can check its encoding before its hash.
+	vaultID, accountID := uuid.MustParse(rec.VaultID), uuid.MustParse(rec.AccountID)
+	labelInput := canonical.New().
+		Bytes(vaultID[:]).
+		Bytes(accountID[:]).
+		String(rec.Seat).
+		String(rec.VaultHash).
+		String(rec.KeySetHash).
+		Finish()
+	require.Equal(t, rec.LabelInputHex, hex.EncodeToString(labelInput))
+	require.Equal(t, label, canonical.HashString(canonical.DomainShareBackupLabel, labelInput))
 	require.NoError(t, got.Verify(pub))
 	require.Equal(t, demoShareBackup(t, demoOwnerID(), demoSeat(1)), got,
 		"the vector records the owner's backup this package's fixtures build")

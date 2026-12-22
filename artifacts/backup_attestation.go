@@ -264,7 +264,7 @@ func decodeBackupAttestationHeader(dec *canonical.Decoder, att *BackupAttestatio
 }
 
 // decodeBackupRefs reads the copies, refusing more than
-// accessrule.MaxParticipants before allocating them. An empty list decodes
+// accessrule.MaxParticipants before decoding the elements. An empty list decodes
 // as nil.
 func decodeBackupRefs(dec *canonical.Decoder) ([]BackupRef, error) {
 	elems, err := dec.Repeated()

@@ -1,6 +1,7 @@
 package artifacts
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 
@@ -27,32 +28,41 @@ type backupRound struct {
 	keySetHash string
 }
 
-// ConfirmBackupRound reports whether every holder of version confirmed the
-// round: the condition under which the round's copies count as held by all
-// holders, which is what decides whether they may be retained and relied on
-// to restore a seat. It holds when version passes Validate and attestations
-// carry exactly one attestation per participant of version (by SignerID,
-// none from anyone else), where each attestation:
+// ConfirmBackupRound reports whether every holder of version signed the same
+// account of the round: the same list of copies, seat by seat and hash by
+// hash, for version's vault and hash, accountID, roundID and keySetHash. It
+// holds when version passes Validate and attestations carry exactly one
+// attestation per participant of version (by SignerID, none from anyone
+// else), where each attestation:
 //
 //   - is not nil;
-//   - comes with an identity public key that is well formed and has the
-//     fingerprint version records for its signer, checked before the
-//     signature is relied on (a well-formed key with another fingerprint
-//     is ErrSignatureInvalid);
+//   - comes with an identity public key that is well formed (ErrInvalid
+//     otherwise) and has the fingerprint version records for its signer,
+//     checked before the signature is relied on;
 //   - verifies under that key (BackupAttestation.Verify);
 //   - names version's VaultID and Hash, accountID, roundID and keySetHash;
 //   - lists only seats version contains;
-//   - lists exactly the same copies, seat for seat and hash for hash, as
-//     every other attestation.
+//   - lists exactly the same copies as every other attestation.
 //
 // It returns that common list of copies, as a copy the caller owns. The
 // order of attestations does not matter.
 //
+// A confirmed round is not a complete one. The list may leave seats out: a
+// seat waiting to be restored publishes no copy, so only the seats the list
+// names have a confirmed copy, and which seats must be covered before the
+// vault counts as restorable is the caller's decision. The listed hashes
+// are the holders' signed claims; this function sees no copies. Before
+// relying on a listed (seat, hash), the caller must itself hold a copy with
+// that Hash that passed CheckBackupForRound.
+//
 // Errors wrap ErrInvalid, ErrUnsupported for a version or attestation
-// layout this package does not know, and ErrSignatureInvalid for a key that
-// is not the holder's or a signature that does not verify. The function
-// reads no clock: whether the round is still current is the caller's
-// question.
+// layout this package does not know, and ErrSignatureInvalid for a
+// signature that does not verify. A well-formed identity key that is not
+// the one version records for the attestation's signer is also reported as
+// ErrSignatureInvalid, although it may come from whoever paired the key
+// with the attestation rather than from the holder: callers must not assign
+// blame by error class alone. The function reads no clock: whether the
+// round is still current is the caller's question.
 func ConfirmBackupRound(version VaultManifest, accountID, roundID uuid.UUID, keySetHash string,
 	attestations []AttributedBackupAttestation,
 ) ([]BackupRef, error) {
@@ -182,15 +192,28 @@ func checkHolderIdentityKey(participant Participant, pub identity.PublicKey) err
 // passes when b is not nil, version passes Validate, and:
 //
 //   - version.HolderOf(b.Seat) is b.SignerID;
-//   - pub is a well-formed identity key with the fingerprint version
-//     records for b.SignerID, checked before the signature is relied on (a
-//     well-formed key with another fingerprint is ErrSignatureInvalid), and
-//     b verifies under it (ShareBackup.Verify);
+//   - pub is a well-formed identity key (ErrInvalid otherwise) with the
+//     fingerprint version records for b.SignerID, checked before the
+//     signature is relied on, and b verifies under it (ShareBackup.Verify);
 //   - b.VaultID, b.VaultHash, b.RoundID and b.KeySetHash equal
 //     version.VaultID, version.Hash(), roundID and keySetHash;
-//   - cert is not nil, names b.AccountID, and cert.VaultManifest.HolderOf
-//     (b.Seat) is b.SignerID, so the copy comes from the holder the account's
-//     key was certified to on that seat.
+//   - cert is not nil, names b.AccountID, its vault version
+//     (cert.VaultManifest) belongs to b.VaultID, and
+//     cert.VaultManifest.HolderOf(b.Seat) is b.SignerID, so the copy comes
+//     from the holder the account's key was certified to on that seat;
+//   - when cert records an own public share for b.Seat, b.OwnPublicShare
+//     equals it byte for byte. A layout-2 certificate records one in the
+//     key attestation of each seat and must have one for b.Seat. A
+//     layout-1 certificate records none, so there is nothing to compare
+//     and the caller has nothing to compare against either.
+//
+// The certificate's vault version need not be the round's version: a round
+// may be made for a later version of the vault than the one the account
+// was last certified under, and the holder check above then requires the
+// seat's holder to be unchanged between the two. Nothing else about the two
+// versions is compared, in particular not their order in the lineage. A
+// copy carries no account public key or key epoch, so neither is compared;
+// they are bound through the certificate the caller chooses.
 //
 // It does not choose or verify cert: which certificate is current for the
 // account, its verification and its place in the account's chain are the
@@ -198,8 +221,11 @@ func checkHolderIdentityKey(participant Participant, pub identity.PublicKey) err
 // caller verified. It reads no clock.
 //
 // Errors wrap ErrInvalid, ErrUnsupported for a layout this package does not
-// know, and ErrSignatureInvalid for a key that is not the holder's or a
-// signature that does not verify.
+// know, and ErrSignatureInvalid for a signature that does not verify. A
+// well-formed identity key that is not the holder's is also reported as
+// ErrSignatureInvalid, although it may come from whoever paired the key
+// with the copy rather than from the holder: callers must not assign blame
+// by error class alone.
 func CheckBackupForRound(b *ShareBackup, pub identity.PublicKey, version VaultManifest,
 	cert *AccountCertificate, roundID uuid.UUID, keySetHash string,
 ) error {
@@ -239,8 +265,9 @@ func CheckBackupForRound(b *ShareBackup, pub identity.PublicKey, version VaultMa
 	return checkBackupCertificate(b, cert)
 }
 
-// checkBackupCertificate refuses a nil cert, a cert of another account and
-// a cert whose vault version does not give b's seat to b's signer.
+// checkBackupCertificate refuses a nil cert, a cert of another account or
+// another vault, a cert whose vault version does not give b's seat to b's
+// signer, and a cert that records another own public share for b's seat.
 func checkBackupCertificate(b *ShareBackup, cert *AccountCertificate) error {
 	if cert == nil {
 		return fmt.Errorf("%w: no account certificate", ErrInvalid)
@@ -250,10 +277,46 @@ func checkBackupCertificate(b *ShareBackup, cert *AccountCertificate) error {
 		return fmt.Errorf("%w: the account certificate is for another account", ErrInvalid)
 	}
 
+	if cert.VaultManifest.VaultID != b.VaultID {
+		return fmt.Errorf("%w: the account certificate is for another vault", ErrInvalid)
+	}
+
 	holder, ok := cert.VaultManifest.HolderOf(b.Seat)
 	if !ok || holder.SignerID != b.SignerID {
 		return fmt.Errorf("%w: the account certificate does not name signer %s on seat %q",
 			ErrInvalid, b.SignerID, b.Seat)
+	}
+
+	return checkRecordedOwnShare(b, cert)
+}
+
+// checkRecordedOwnShare compares b's own public share with the one cert
+// records for b's seat. A layout-1 certificate records none. A layout-2
+// certificate records one in the key attestation of each seat, looked up by
+// seat; a missing record, or any record for the seat with other bytes, is
+// refused. Nil attestations are skipped.
+func checkRecordedOwnShare(b *ShareBackup, cert *AccountCertificate) error {
+	if cert.Version != AccountCertificateVersion2 {
+		return nil
+	}
+
+	recorded := false
+
+	for _, attestation := range cert.KeyAttestations {
+		if attestation == nil || attestation.Seat != b.Seat {
+			continue
+		}
+
+		if !bytes.Equal(attestation.OwnPublicShare, b.OwnPublicShare) {
+			return fmt.Errorf("%w: the copy's own public share is not the one the certificate records for seat %q",
+				ErrInvalid, b.Seat)
+		}
+
+		recorded = true
+	}
+
+	if !recorded {
+		return fmt.Errorf("%w: the account certificate records no own public share for seat %q", ErrInvalid, b.Seat)
 	}
 
 	return nil
