@@ -90,6 +90,38 @@ func TestVaultManifestV2AcceptsInheritedSignerSeatsOnlyInAReplacement(t *testing
 	require.NoError(t, vault.Validate())
 }
 
+// TestVaultManifestV2RefusesMixedSeatForms keeps one version on one seat
+// form: a replacement may keep derived seats or use seat names, never both.
+func TestVaultManifestV2RefusesMixedSeatForms(t *testing.T) {
+	t.Parallel()
+
+	replacement := func(seat func(i int, p artifacts.Participant) string) artifacts.VaultManifest {
+		vault := demoVaultV2()
+		vault.Change, vault.Sequence, vault.PreviousVaultHash = artifacts.ChangeReplacement, 1, demoVault().Hash()
+
+		for i := range vault.Participants {
+			vault.Participants[i].Seat = seat(i, vault.Participants[i])
+		}
+
+		return vault
+	}
+
+	allSigner := replacement(func(_ int, p artifacts.Participant) string { return artifacts.PartyName(p.SignerID) })
+	require.NoError(t, allSigner.Validate(), "all derived seats")
+
+	allSeat := replacement(func(i int, _ artifacts.Participant) string { return demoSeat(byte(i + 1)) })
+	require.NoError(t, allSeat.Validate(), "all seat names")
+
+	mixed := replacement(func(i int, p artifacts.Participant) string {
+		if i == 0 {
+			return demoSeat(1)
+		}
+
+		return artifacts.PartyName(p.SignerID)
+	})
+	require.ErrorIs(t, mixed.Validate(), artifacts.ErrInvalid, "mixed seat forms")
+}
+
 // TestVaultManifestV2AcceptsANewHolderOnAnExistingSeat is the shape a
 // replacement takes: one seat changes hands, the access rule names the new
 // holder, and the version points at its predecessor.

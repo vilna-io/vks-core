@@ -85,6 +85,18 @@ func TestDecodeAccountCertificateRejects(t *testing.T) {
 		require.ErrorIs(t, err, artifacts.ErrUnsupported)
 	})
 
+	t.Run("layout-2 nested vault manifest", func(t *testing.T) {
+		t.Parallel()
+
+		foreign := demoCertificate(t)
+		foreign.VaultManifest = demoVaultV2()
+		require.Equal(t, uint64(2), foreign.VaultManifest.Version)
+		foreign.VaultHash = foreign.VaultManifest.Hash()
+
+		_, err := artifacts.DecodeAccountCertificate(foreign.Canonical())
+		require.ErrorIs(t, err, artifacts.ErrUnsupported)
+	})
+
 	t.Run("foreign nested account manifest version", func(t *testing.T) {
 		t.Parallel()
 

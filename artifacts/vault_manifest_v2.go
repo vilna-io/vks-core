@@ -102,22 +102,31 @@ func (m VaultManifest) validateLineagePosition() error {
 }
 
 // validateVaultSeats checks that every participant holds a well-formed seat
-// and that no two hold the same one. A created version may only use seats
-// under SeatPrefix: the derived "urn:vks:signer:" seats exist only in vaults
-// that began in layout 1, and a later version can only inherit them.
+// and that no two hold the same one.
+//
+// A version never mixes the two seat forms: either every seat is under
+// SeatPrefix or every seat is a derived "urn:vks:signer:" seat. A created
+// version may only use SeatPrefix: the derived seats exist only in vaults that
+// began in layout 1, and a later version can only inherit them, all together.
 func validateVaultSeats(change ChangeKind, participants []Participant) error {
 	seen := make(map[string]struct{}, len(participants))
+	wantPrefix := SeatPrefix
 
-	for _, participant := range participants {
+	for i, participant := range participants {
 		err := ValidateSeat(participant.Seat)
 		if err != nil {
 			return fmt.Errorf("participant %s: %w", participant.SignerID, err)
 		}
 
-		if change == ChangeCreated && !strings.HasPrefix(participant.Seat, SeatPrefix) {
+		prefix := seatPrefixOf(participant.Seat)
+		if i == 0 && change != ChangeCreated {
+			wantPrefix = prefix
+		}
+
+		if prefix != wantPrefix {
 			return fmt.Errorf(
-				"%w: participant %s of a created vault version holds the derived seat %q", ErrInvalid,
-				participant.SignerID, participant.Seat)
+				"%w: participant %s holds seat %q, but this %q vault version uses only seats under %s",
+				ErrInvalid, participant.SignerID, participant.Seat, change, wantPrefix)
 		}
 
 		if _, ok := seen[participant.Seat]; ok {
@@ -128,4 +137,13 @@ func validateVaultSeats(change ChangeKind, participants []Participant) error {
 	}
 
 	return nil
+}
+
+// seatPrefixOf returns the prefix of a seat that passed ValidateSeat.
+func seatPrefixOf(seat string) string {
+	if strings.HasPrefix(seat, SeatPrefix) {
+		return SeatPrefix
+	}
+
+	return signerSeatPrefix
 }

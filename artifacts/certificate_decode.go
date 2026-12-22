@@ -128,6 +128,13 @@ func decodeCertificateHeader(dec *canonical.Decoder, cert *AccountCertificate) e
 	if err != nil {
 		return fmt.Errorf("reading the embedded vault manifest: %w", err)
 	}
+
+	// A layout-1 certificate embeds only a layout-1 vault manifest.
+	if vault.Version != VaultManifestVersion1 {
+		return fmt.Errorf(
+			"%w: a layout-%d certificate embeds vault manifest layout %d, want %d", ErrUnsupported,
+			cert.Version, vault.Version, VaultManifestVersion1)
+	}
 	cert.VaultManifest = *vault
 
 	raw, err = dec.Nested()
