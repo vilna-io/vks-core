@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vilna-io/vks-core/canonical"
+	"github.com/vilna-io/vks-core/identity"
 )
 
 // MaxLineageLength is the most versions one vault's lineage may hold. It
@@ -46,8 +47,8 @@ func encodeParticipantV2(participant Participant) []byte {
 }
 
 // validateV2 checks a layout-2 manifest: the vault id, its position in the
-// lineage, the roster as in layout 1, the seats, the access rule and the
-// window.
+// lineage, the roster as in layout 1, that every key fingerprint in the
+// version is distinct, the seats, the access rule and the window.
 func (m VaultManifest) validateV2() error {
 	if m.VaultID == uuid.Nil {
 		return fmt.Errorf("%w: vault_id is nil", ErrInvalid)
@@ -59,6 +60,11 @@ func (m VaultManifest) validateV2() error {
 	}
 
 	err = validateVaultParticipants(m.Participants)
+	if err != nil {
+		return err
+	}
+
+	err = validateDistinctKeys(m.Participants)
 	if err != nil {
 		return err
 	}
@@ -96,6 +102,30 @@ func (m VaultManifest) validateLineagePosition() error {
 	if m.Sequence > MaxLineageLength-1 {
 		return fmt.Errorf("%w: vault sequence %d exceeds the lineage limit of %d versions", ErrInvalid,
 			m.Sequence, MaxLineageLength)
+	}
+
+	return nil
+}
+
+// validateDistinctKeys refuses a layout-2 version in which one fingerprint
+// names two keys: every identity and encryption fingerprint of every
+// participant must differ from every other fingerprint in the version, of
+// either kind, including the participant's own other key. Layout 1 checks
+// each kind on its own and keeps doing so, so existing vaults stay valid.
+func validateDistinctKeys(participants []Participant) error {
+	seen := make(map[identity.Fingerprint]struct{})
+
+	for _, participant := range participants {
+		for _, fingerprint := range []identity.Fingerprint{
+			participant.IdentityKeyFingerprint, participant.EncryptionKeyFingerprint,
+		} {
+			if _, repeated := seen[fingerprint]; repeated {
+				return fmt.Errorf("%w: participant %s: key fingerprint %q names another key of this vault version",
+					ErrInvalid, participant.SignerID, fingerprint)
+			}
+
+			seen[fingerprint] = struct{}{}
+		}
 	}
 
 	return nil

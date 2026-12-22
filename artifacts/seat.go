@@ -169,9 +169,9 @@ func (r SeatRule) Equal(o SeatRule) bool {
 
 // Authorizes reports whether seats is an authorized set under r: it contains
 // every Required seat and at least Threshold distinct Optional seats. A seat
-// listed twice, in seats or in r.Optional, counts once. A rule that would authorize the empty set (no
-// required seat and a threshold of zero) authorizes nothing, so a zero
-// SeatRule never stands in for a real one.
+// listed twice, in seats or in r.Optional, counts once. A rule that would
+// authorize the empty set (no required seat and a threshold of zero)
+// authorizes nothing, so a zero SeatRule never stands in for a real one.
 func (r SeatRule) Authorizes(seats []string) bool {
 	if len(r.Required) == 0 && r.Threshold <= 0 {
 		return false

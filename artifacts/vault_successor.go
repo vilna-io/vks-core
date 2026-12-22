@@ -98,7 +98,8 @@ func successorError(rule SuccessorRule, format string, args ...any) *SuccessorEr
 //     vault the caller has ever seen, not only in current. The one exception
 //     is a holder proposed again for the same seat after a sibling proposal
 //     that did not complete;
-//   - the caller keeps its own seat;
+//   - the caller keeps its own seat, and if the caller is a newcomer, it is
+//     named exactly once, with its own signer id and fingerprints;
 //   - proposed.CreatedAtUnixMs is at most RevisionMaxFutureSkewMs ahead of
 //     the caller's clock, and the window has not expired;
 //   - any conflict the caller has recorded for the vault, and whether the

@@ -318,3 +318,53 @@ func TestVaultManifestV2VectorFileReproducesTheEncoding(t *testing.T) {
 	require.Equal(t, demoVaultV2().Hash(), got.Hash())
 	require.Equal(t, demoVaultV2(), got)
 }
+
+// A layout-2 version names every key once: no fingerprint repeats across
+// participants or across the two key kinds.
+func TestVaultManifestV2RefusesAFingerprintReusedAcrossKinds(t *testing.T) {
+	t.Parallel()
+
+	first, _ := newHolder(t, 0x40)
+	second, _ := newHolder(t, 0x41)
+
+	cases := map[string]func(*artifacts.VaultManifest){
+		"two newcomers sharing a fingerprint across kinds": func(m *artifacts.VaultManifest) {
+			*m = replaceSeats(t, demoVaultV2(), map[string]byte{demoSeat(2): 0x40, demoSeat(3): 0x41})
+			m.Participants[holderIndex(t, *m, demoSeat(3))].EncryptionKeyFingerprint = first.IdentityKeyFingerprint
+		},
+		"one participant's identity fingerprint as another's encryption fingerprint": func(m *artifacts.VaultManifest) {
+			m.Participants[0].EncryptionKeyFingerprint = m.Participants[1].IdentityKeyFingerprint
+		},
+		"one participant's encryption fingerprint as another's identity fingerprint": func(m *artifacts.VaultManifest) {
+			m.Participants[2].IdentityKeyFingerprint = second.EncryptionKeyFingerprint
+			m.Participants[1].EncryptionKeyFingerprint = second.EncryptionKeyFingerprint
+		},
+		"one participant with the same value for both keys": func(m *artifacts.VaultManifest) {
+			m.Participants[1].EncryptionKeyFingerprint = m.Participants[1].IdentityKeyFingerprint
+		},
+	}
+
+	for name, mutate := range cases {
+		vault := demoVaultV2()
+		vault.Participants = append([]artifacts.Participant(nil), vault.Participants...)
+		mutate(&vault)
+		require.ErrorIs(t, vault.Validate(), artifacts.ErrInvalid, name)
+	}
+
+	require.NoError(t, demoVaultV2().Validate())
+	require.NoError(t, replaceSeats(t, demoVaultV2(), map[string]byte{demoSeat(2): 0x40, demoSeat(3): 0x41}).Validate())
+	require.NoError(t, vaultWithRule(t, 0, 5, 3).Validate())
+}
+
+// Layout 1 keeps its original roster check: fingerprints are distinct per
+// kind only, so an existing vault with a coincidence across kinds still
+// validates.
+func TestVaultManifestV1KeepsPerKindFingerprintUniqueness(t *testing.T) {
+	t.Parallel()
+
+	vault := demoVault()
+	vault.Participants = append([]artifacts.Participant(nil), vault.Participants...)
+	vault.Participants[0].EncryptionKeyFingerprint = vault.Participants[1].IdentityKeyFingerprint
+	vault.Participants[2].EncryptionKeyFingerprint = vault.Participants[2].IdentityKeyFingerprint
+	require.NoError(t, vault.Validate())
+}

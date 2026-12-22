@@ -183,7 +183,9 @@ func TestCheckSuccessorRefusesAHolderSwap(t *testing.T) {
 func TestCheckSuccessorRefusesAHolderThatIsNotFresh(t *testing.T) {
 	t.Parallel()
 
-	// A new signer id on seat 2 whose fingerprints are not all new.
+	// A new signer id on seat 2 reusing a fingerprint of the holder it
+	// replaces. Reusing a kept holder's fingerprint makes the proposal itself
+	// invalid; TestCheckSuccessorRefusesAnInvalidManifest covers that.
 	reused := map[string]func(*artifacts.Participant){
 		"a current identity fingerprint": func(p *artifacts.Participant) {
 			p.IdentityKeyFingerprint = demoLimitsIdentityFP
@@ -194,11 +196,8 @@ func TestCheckSuccessorRefusesAHolderThatIsNotFresh(t *testing.T) {
 		"a current identity fingerprint as its encryption fingerprint": func(p *artifacts.Participant) {
 			p.EncryptionKeyFingerprint = demoLimitsIdentityFP
 		},
-		"a kept holder's identity fingerprint as its encryption fingerprint": func(p *artifacts.Participant) {
-			p.EncryptionKeyFingerprint = demoOwnerIdentityFP
-		},
 		"a current encryption fingerprint as its identity fingerprint": func(p *artifacts.Participant) {
-			p.IdentityKeyFingerprint = demoManagerEncryptionFP
+			p.IdentityKeyFingerprint = demoLimitsEncryptionFP
 		},
 	}
 
@@ -308,6 +307,17 @@ func TestCheckSuccessorRefusesAnInvalidManifest(t *testing.T) {
 	p := replaceSeats(t, demoVaultV2(), map[string]byte{demoSeat(2): 0x40})
 	p.Participants[holderIndex(t, p, demoSeat(2))].IdentityKeyFingerprint = demoOwnerIdentityFP
 	requireRule(t, artifacts.CheckSuccessor(demoVaultV2(), p), artifacts.SuccessorManifestInvalid)
+
+	// A newcomer reusing a kept holder's fingerprint as its other key kind
+	// names one key twice in the proposal.
+	for _, reuse := range []func(*artifacts.Participant){
+		func(p *artifacts.Participant) { p.EncryptionKeyFingerprint = demoOwnerIdentityFP },
+		func(p *artifacts.Participant) { p.IdentityKeyFingerprint = demoManagerEncryptionFP },
+	} {
+		p := replaceSeats(t, demoVaultV2(), map[string]byte{demoSeat(2): 0x40})
+		reuse(&p.Participants[holderIndex(t, p, demoSeat(2))])
+		requireRule(t, artifacts.CheckSuccessor(demoVaultV2(), p), artifacts.SuccessorManifestInvalid)
+	}
 
 	invalid := demoVaultV2()
 	invalid.VaultID = uuid.Nil
