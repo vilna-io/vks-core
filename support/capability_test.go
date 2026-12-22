@@ -98,4 +98,12 @@ func TestCapabilityConstants(t *testing.T) {
 		_, err := support.ParseCapability(string(c))
 		require.NoError(t, err)
 	}
+
+	require.Equal(t, "vault.revise.v1", string(support.VaultReviseV1))
+	require.Equal(t, "account.backup.v1", string(support.AccountBackupV1))
+	require.Equal(t, "account.restore.v1", string(support.AccountRestoreV1))
+	for _, c := range []support.Capability{support.VaultReviseV1, support.AccountBackupV1, support.AccountRestoreV1} {
+		_, err := support.ParseCapability(string(c))
+		require.NoError(t, err)
+	}
 }
