@@ -242,6 +242,43 @@ func buildAttestationVector() ([]byte, error) {
 	return marshalVector(file)
 }
 
+// buildKeyAttestationVector produces key_attestation.json: the owner's key
+// attestation of the demo account on its seat, for a key that came out of
+// the key generation.
+func buildKeyAttestationVector() ([]byte, error) {
+	attestation, err := demoOwnerKeyAttestation()
+	if err != nil {
+		return nil, err
+	}
+
+	file := map[string]any{
+		keyKeyAttestation: map[string]any{
+			keyAccountID:            attestation.AccountID.String(),
+			keyAccountManifestHash:  attestation.AccountManifestHash,
+			keyAddress:              attestation.Address,
+			keyAttemptID:            attestation.AttemptID.String(),
+			keyBaseCertificateHash:  attestation.BaseCertificateHash,
+			keyCanonicalHex:         hex.EncodeToString(attestation.Canonical()),
+			keyCreatedAtUnixMs:      attestation.CreatedAtUnixMs,
+			keyDomain:               string(canonical.DomainKeyAttestation),
+			keyIdentityPublicKeyHex: hex.EncodeToString(attestation.IdentityPublicKey),
+			keyIdentitySignatureHex: hex.EncodeToString(attestation.IdentitySignature),
+			keyKeyEpoch:             attestation.KeyEpoch,
+			keyOrigin:               string(attestation.Origin),
+			keyOwnPublicShareHex:    hex.EncodeToString(attestation.OwnPublicShare),
+			keyPublicKeyHex:         hex.EncodeToString(attestation.PublicKey),
+			keySeat:                 attestation.Seat,
+			keySeedHex:              seededHex(demoOwnerSeed),
+			keySignerID:             attestation.SignerID.String(),
+			keyVersion:              attestation.Version,
+		},
+		keyNote:    noteKeyAttestation,
+		keyWarning: warningTestSeed,
+	}
+
+	return marshalVector(file)
+}
+
 // ownerActivationAttestation finds the owner's attestation among the first
 // activation test's records -- the quorum {owner, limits} the demo rule's
 // first minimal quorum names.

@@ -179,6 +179,12 @@ const (
 		"attestation of the activation self-test the quorode {owner, limits} performed over the " +
 		"challenge in activation_challenge.json."
 
+	noteKeyAttestation = "The owner's key attestation of the demo account: the account key, the seat " +
+		"its share is bound to, the public part of that share (a compressed secp256k1 point) and how " +
+		"the share was obtained. A key from the key generation names no base certificate. " +
+		"The artifacts test rebuilds the attestation from these fields and verifies these exact bytes " +
+		"and signature."
+
 	noteAuditEvent = "Three links of one signer's chain: initialisation (about neither a vault nor " +
 		"an account), an invitation (about a vault), and a successful ceremony (about both). " +
 		"Every event_payload_hash is a hash, never a payload."
@@ -579,6 +585,47 @@ func activationNonceFor(index int) []byte {
 type derSignature struct {
 	R *big.Int
 	S *big.Int
+}
+
+// demoOwnerShareScalar is the scalar behind the owner's demo public share.
+const demoOwnerShareScalar = 2
+
+// demoOwnerPublicShare is the owner's demo public share: 2·G in SEC1
+// compressed form, a point whose discrete logarithm is known.
+func demoOwnerPublicShare() []byte {
+	raw := make([]byte, secp256k1.PrivKeyBytesLen)
+	raw[len(raw)-1] = demoOwnerShareScalar
+
+	return secp256k1.PrivKeyFromBytes(raw).PubKey().SerializeCompressed()
+}
+
+// demoOwnerKeyAttestation is the owner's attestation, on seat 1, of the demo
+// account's key as it came out of the key generation.
+func demoOwnerKeyAttestation() (*artifacts.KeyAttestation, error) {
+	_, priv := seededIdentity(demoOwnerSeed)
+
+	attestation, err := artifacts.NewKeyAttestation(priv, artifacts.KeyAttestation{
+		Version:             artifacts.KeyAttestationVersion,
+		AccountID:           mustParseUUID(demoAccountIDString),
+		AccountManifestHash: demoAccountManifest().Hash(),
+		KeyEpoch:            0,
+		AttemptID:           mustParseUUID(demoAttemptIDString),
+		PublicKey:           mustHex(dkgPublicKeyHex),
+		Address:             demoAddress,
+		SignerID:            mustParseUUID(demoOwnerIDString),
+		Seat:                demoSeat(1),
+		OwnPublicShare:      demoOwnerPublicShare(),
+		Origin:              artifacts.KeyOriginDKG,
+		BaseCertificateHash: "",
+		IdentityPublicKey:   nil,
+		CreatedAtUnixMs:     demoCreatedAtUnixMs,
+		IdentitySignature:   nil,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("demo key attestation: %w", err)
+	}
+
+	return attestation, nil
 }
 
 // accountPrivateKey returns the secp256k1 private key 1 -- the generator

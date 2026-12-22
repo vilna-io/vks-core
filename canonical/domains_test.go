@@ -37,6 +37,7 @@ func TestDomainsAreExactlyTheV1Set(t *testing.T) {
 		"VKS_ENROLLMENT_CHALLENGE_V1",
 		"VKS_SUPPORT_POLICY_V1",
 		"VKS_SUPPORT_REFUSAL_V1",
+		"VKS_KEY_ATTESTATION_V1",
 	}
 
 	require.ElementsMatch(t, want, canonical.Domains())

@@ -20,6 +20,7 @@ const (
 	DomainEnrollmentChallenge   Domain = "VKS_ENROLLMENT_CHALLENGE_V1"
 	DomainSupportPolicy         Domain = "VKS_SUPPORT_POLICY_V1"
 	DomainSupportRefusal        Domain = "VKS_SUPPORT_REFUSAL_V1"
+	DomainKeyAttestation        Domain = "VKS_KEY_ATTESTATION_V1"
 )
 
 // Domains lists every registered separator. Adding or changing one changes
@@ -45,5 +46,6 @@ func Domains() []Domain {
 		DomainEnrollmentChallenge,
 		DomainSupportPolicy,
 		DomainSupportRefusal,
+		DomainKeyAttestation,
 	}
 }
