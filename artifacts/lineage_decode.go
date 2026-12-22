@@ -3,6 +3,7 @@ package artifacts
 import (
 	"fmt"
 
+	"github.com/vilna-io/vks-core/accessrule"
 	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/identity"
 )
@@ -10,7 +11,8 @@ import (
 // DecodeLineageEntry reverses LineageEntry.Canonical. It refuses, with
 // ErrInvalid, trailing bytes, a decision without acceptance bytes (the shape
 // Canonical writes a nil acceptance as), and decisions that are not strictly
-// ascending by signer id, which includes one signer deciding twice. The
+// ascending by signer id, which includes one signer deciding twice, and
+// more decisions than a vault may have participants. The
 // manifest's layout is checked as DecodeVaultManifest checks it.
 //
 // It returns owned copies and validates nothing further: a decoded entry is
@@ -56,6 +58,17 @@ func DecodeLineageEntry(canonicalBytes []byte) (*LineageEntry, error) {
 func decodeSignedVaultDecisions(elems [][]byte) ([]SignedVaultDecision, error) {
 	if len(elems) == 0 {
 		return nil, nil
+	}
+
+	// One decision per participant, and no vault has more participants than
+	// an access rule may cover.
+	if len(elems) > accessrule.MaxParticipants {
+		return nil, fmt.Errorf(
+			"%w: a lineage entry carries %d decisions, more than the %d participants a vault may have",
+			ErrInvalid,
+			len(elems),
+			accessrule.MaxParticipants,
+		)
 	}
 
 	decisions := make([]SignedVaultDecision, len(elems))

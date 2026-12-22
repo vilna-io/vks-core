@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/vilna-io/vks-core/accessrule"
 	"github.com/vilna-io/vks-core/artifacts"
 	"github.com/vilna-io/vks-core/canonical"
 	"github.com/vilna-io/vks-core/identity"
@@ -417,8 +418,7 @@ func TestLineageEntryCanonicalRoundTrips(t *testing.T) {
 		decoded, err := artifacts.DecodeLineageEntry(raw)
 		require.NoError(t, err)
 		require.Equal(t, raw, decoded.Canonical())
-		require.Equal(t, entry.Manifest.Hash(), decoded.Manifest.Hash())
-		require.Equal(t, entry.Acceptances, decoded.Acceptances)
+		require.Equal(t, entry, *decoded, "a valid entry has one value as well as one encoding")
 	}
 
 	shuffled := entries[1]
@@ -596,4 +596,64 @@ func TestVerifyVaultDecisionRefuses(t *testing.T) {
 			require.ErrorContains(t, err, tc.detail)
 		})
 	}
+}
+
+func TestLineageAcceptancesOnTheirOwn(t *testing.T) {
+	t.Parallel()
+
+	entries, keys := demoLineage(t, 1)
+	require.NoError(t, artifacts.CheckLineageAcceptances(entries))
+
+	f1, f1Keys := format1Lineage(t, 1)
+	require.NoError(t, artifacts.CheckLineageAcceptances(f1))
+
+	f1WithAcceptance := slices.Clone(f1)
+	f1WithAcceptance[0].Acceptances = []artifacts.SignedVaultDecision{
+		signedDecision(t, f1[0].Manifest, demoOwnerID(), f1Keys[demoOwnerID()], artifacts.DecisionAccepted),
+	}
+
+	layout1Later := append(slices.Clone(entries), artifacts.LineageEntry{Manifest: demoVault(), Acceptances: nil})
+
+	unknown := entries[1].Manifest
+	unknown.Version = artifacts.VaultManifestVersion2 + 1
+	unknownLayout := reaccept(t, entries, 1, entries[1].Manifest, keys)
+	unknownLayout[1].Manifest = unknown
+
+	for name, tc := range map[string]struct {
+		entries []artifacts.LineageEntry
+		index   int
+	}{
+		"a layout-1 root carrying an acceptance": {entries: f1WithAcceptance, index: 0},
+		"a layout-1 version after the root":      {entries: layout1Later, index: 2},
+		"an unknown layout":                      {entries: unknownLayout, index: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			requirePart(t, artifacts.CheckLineageAcceptances(tc.entries), artifacts.LineagePartAcceptances, tc.index)
+		})
+	}
+}
+
+func TestDecodeLineageEntryCapsTheDecisions(t *testing.T) {
+	t.Parallel()
+
+	entries, _ := demoLineage(t, 0)
+	manifest := entries[0].Manifest
+
+	// More decisions than any vault has participants, each well formed and
+	// ascending by signer id, so only the cap refuses them.
+	elements := make([][]byte, 0, accessrule.MaxParticipants+1)
+
+	for i := range accessrule.MaxParticipants + 1 {
+		holder, priv := newHolder(t, byte(0x30+i))
+		elements = append(elements, encodeDecision(signedDecision(t, manifest, holder.SignerID, priv,
+			artifacts.DecisionAccepted)))
+	}
+
+	_, err := artifacts.DecodeLineageEntry(encodeEntry(manifest, elements[:accessrule.MaxParticipants]...))
+	require.NoError(t, err, "the limit itself decodes")
+
+	_, err = artifacts.DecodeLineageEntry(encodeEntry(manifest, elements...))
+	require.ErrorIs(t, err, artifacts.ErrInvalid)
 }
