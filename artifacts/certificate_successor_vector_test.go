@@ -56,7 +56,8 @@ func certificateHashOf(t *testing.T, name string) string {
 // TestCertificateV2SuccessorVectorFileReproducesTheEncoding decodes both
 // certificate files of each record, requires them to encode back to the same
 // bytes, to verify, and the successor to pass VerifySuccessor against its
-// predecessor, which is the certificate another committed vector records.
+// predecessor, which is the certificate another committed vector records, and
+// VerifySuccessorDraft once its acceptances are taken away.
 // The records are recorded samples: this test pins their encoding and
 // verification, and drift between them and the generator is caught by the
 // generated-files check, not here.
@@ -153,6 +154,10 @@ func reproduceSuccessorRecord(
 	requireVerifies(t, prev.Verify(verifySet()))
 	requireVerifies(t, next.Verify(verifySet()))
 	requireSuccessorOK(t, artifacts.VerifySuccessor(prev, next, verifySet()))
+
+	draft := *next
+	draft.Acceptances = nil
+	requireVerifies(t, artifacts.VerifySuccessorDraft(prev, &draft, verifySet()))
 
 	return next
 }
